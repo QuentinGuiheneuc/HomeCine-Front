@@ -5,6 +5,8 @@ import { CookieName, getCookie, setCookie, deleteCookie } from '@/utils/cookies'
 import { getBrowserToken } from '@/utils/browser'
 
 let redirecting = false
+/** Refus du middleware Auth du serveur (MESSAGE_REST), en minuscules */
+const AUTH_REFUS = ['authentication required', 'session expired', 'token revoked', 'invalid token']
 /** Refresh en cours : toutes les requêtes et tous les appelants attendent le même */
 let refreshing: Promise<string | null> | null = null
 
@@ -60,13 +62,15 @@ http.interceptors.response.use(
     const skip     = cfg?.skipAuthRedirect
     const isAuthEndpoint    = url.includes('/login') || url.includes('/logout')
     const isRefreshEndpoint = url.includes('/refresh')
-    const isSpotifyEndpoint = url.includes('/spotify/')
 
     // Message d'erreur serveur (ex. "Token revoked", "jwt expired"…)
     const dataMsg = String(
       (error.response?.data as any)?.error ??
       (error.response?.data as any)?.message ?? ''
     ).toLowerCase()
+    // /spotify/* relaie les 401 de Spotify (compte non lié…), sans rapport avec la session ;
+    // mais /spotify passe aussi par Auth (docs/securite.md) : ses refus portent sur le jeton.
+    const isSpotifyEndpoint = url.includes('/spotify/') && !AUTH_REFUS.includes(dataMsg)
     const looksTokenIssue =
       status === 401 ||
       (status === 403 && /token|revoked|revoqu|expir|jwt|unauthor/.test(dataMsg))

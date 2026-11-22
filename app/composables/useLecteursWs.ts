@@ -54,7 +54,8 @@ function _useLecteursWs() {
    * Si la socket a été fermée par le serveur, on reconnecte avec le token frais.
    */
   async function onAuthError(reason?: string) {
-    if (!import.meta.client || refreshing) return
+    // base du serveur indisponible : le jeton n'y est pour rien, useWs se reconnecte avec le même
+    if (!import.meta.client || refreshing || reason === 'unavailable') return
     if (authRetries >= 3) {                       // garde anti-boucle
       toast.add({ title: "Session expirée", description: "Reconnectez-vous.", color: "error" })
       return

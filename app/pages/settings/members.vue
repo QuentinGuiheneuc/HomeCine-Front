@@ -97,7 +97,7 @@ async function saveUser() {
       await http.post('/register', {
         name: form.value.name,
         email: form.value.email,
-        type: form.value.type,
+        admin: form.value.type, // rôle du nouveau compte, pris en compte car un admin inscrit
         password: form.value.password
       })
 
