@@ -36,8 +36,31 @@ export function hasSnapState(s: SnapSavedState | null | undefined): boolean {
   return !!s
 }
 
+/** Réponse de POST /snap/sync et …/apply (docs/fifo.md). Distant : `conf` seule, written: false */
+export interface SnapSyncResult {
+  ip?: string
+  conf?: string
+  path?: string
+  /** conf réécrite ; false : déjà à jour, rien n'est fait */
+  written?: boolean
+  /** snapserver redémarré (coupure de 1 à 2 s) */
+  restarted?: boolean
+  /** lecteurs en marche relancés : leur FIFO a changé de format ou de chemin */
+  relances?: string[]
+}
+
+/** Détail d'une conf écrite : chemin, redémarrage, lecteurs relancés */
+export function syncResume(r?: SnapSyncResult | null): string | undefined {
+  if (!r?.written) return undefined
+  return [
+    r.path,
+    r.restarted && 'snapserver redémarré (coupure de 1 à 2 s)',
+    r.relances?.length && `relancés : ${r.relances.join(', ')}`
+  ].filter(Boolean).join(' · ')
+}
+
 /** Régénère snapserver.conf (à appeler après toute modification des FIFO) */
-export async function syncSnap(): Promise<any> {
+export async function syncSnap(): Promise<SnapSyncResult> {
   return unwrap(await http.post('/snap/sync', {}))
 }
 
@@ -122,7 +145,7 @@ export async function setSnapServerEnabled(ip: string, enabled: boolean) {
 
 /** Génère la conf : écrite sur disque si local, sinon renvoyée pour copie */
 export async function applySnapServer(ip: string) {
-  return unwrap<{ ok: boolean; ip: string; conf: string; written: boolean; path?: string }>(
+  return unwrap<SnapSyncResult & { ok: boolean }>(
     await http.post(`/snap/servers/${encodeURIComponent(ip)}/apply`, {})
   )
 }

@@ -4,7 +4,8 @@ import {
   getFifos, createFifo, updateFifo, ensureFifos, setFifoEnabled, deleteFifo,
   type Fifo, type FifoBits
 } from '@/src/api/fifo'
-import { syncSnap } from '@/src/api/snap'
+import { syncSnap, syncResume } from '@/src/api/snap'
+import { getLecteurs, type Lecteur } from '@/src/api/lecteur'
 
 definePageMeta({ middleware: 'admin' })
 
@@ -20,10 +21,14 @@ async function load() {
   finally { pending.value = false }
 }
 
-/** Régénère snapserver.conf après toute modification */
+/** Régénère snapserver.conf après toute modification ; signale la coupure et les lecteurs relancés */
 async function resync() {
-  try { await syncSnap() }
-  catch { toast.add({ title: 'snapserver.conf non régénéré', description: 'POST /snap/sync a échoué', color: 'warning' }) }
+  try {
+    const r = await syncSnap()
+    if (r?.restarted || r?.relances?.length) {
+      toast.add({ title: 'snapserver.conf appliqué', description: syncResume(r), color: 'neutral', icon: 'i-lucide-rotate-cw' })
+    }
+  } catch { toast.add({ title: 'snapserver.conf non régénéré', description: 'POST /snap/sync a échoué', color: 'warning' }) }
 }
 
 const enabledCount = computed(() => fifos.value.filter(f => f.enabled).length)
@@ -180,7 +185,22 @@ async function onDelete(f: Fifo, withFile: boolean) {
       toast.add({ title: 'FIFO supprimé', color: 'success' })
     }
   } catch (e: any) {
-    toast.add({ title: 'Suppression impossible', description: apiError(e), color: 'error' })
+    // 409 : des lecteurs ont ce FIFO pour sortie (docs/fifo.md) → un lien vers chacun, sans réessayer
+    const noms: unknown = e?.response?.data?.lecteurs
+    if (e?.response?.status === 409 && Array.isArray(noms)) {
+      const tous = await getLecteurs().catch((): Lecteur[] => [])
+      toast.add({
+        title: 'FIFO encore utilisé',
+        description: apiError(e),
+        color: 'warning',
+        actions: noms.map((nom: string) => {
+          const id = tous.find(l => l.name === nom)?.id
+          return { label: `Ouvrir ${nom}`, icon: 'i-lucide-external-link', onClick: () => { navigateTo(id != null ? `/lecteurs/${id}` : '/lecteurs') } }
+        })
+      })
+    } else {
+      toast.add({ title: 'Suppression impossible', description: apiError(e), color: 'error' })
+    }
   } finally { busy.value = null }
 }
 

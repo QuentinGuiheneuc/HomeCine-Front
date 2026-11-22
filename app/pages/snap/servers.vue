@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import {
   getSnapServers, saveSnapServer, setSnapServerEnabled,
   applySnapServer, deleteSnapServer, serverFifoIds,
-  syncSnap, startSnapService, stopSnapService, getSnapServiceStatus,
+  syncSnap, syncResume, startSnapService, stopSnapService, getSnapServiceStatus,
   type SnapServer, type SnapServerConfig
 } from '@/src/api/snap'
 import { getFifos, type Fifo } from '@/src/api/fifo'
@@ -62,7 +62,12 @@ async function onSync() {
   busy.value = 'sync'
   try {
     const res = await syncSnap()
-    toast.add({ title: 'snapserver.conf régénéré', description: res?.path, color: 'success', icon: 'i-lucide-file-cog' })
+    toast.add({
+      title: res?.written === false ? 'snapserver.conf déjà à jour' : 'snapserver.conf régénéré',
+      description: syncResume(res),
+      color: 'success',
+      icon: 'i-lucide-file-cog'
+    })
   } catch (e: any) {
     toast.add({ title: 'Sync impossible', description: e?.response?.data?.error, color: 'error' })
   } finally { busy.value = null }
@@ -94,8 +99,9 @@ async function onApply(s: SnapServer) {
   busy.value = `ap:${s.ip}`
   try {
     const res = await applySnapServer(s.ip)
-    if (res?.written) {
-      toast.add({ title: 'Conf écrite', description: res.path || s.ip, color: 'success', icon: 'i-lucide-check' })
+    // local à jour : written: false aussi, mais rien à copier
+    if (res?.written || s.isLocal) {
+      toast.add({ title: res?.written ? 'Conf écrite' : 'Conf déjà à jour', description: syncResume(res) || s.ip, color: 'success', icon: 'i-lucide-check' })
     } else {
       // serveur distant → la conf est renvoyée, à copier sur la machine cible
       confIp.value   = s.ip
