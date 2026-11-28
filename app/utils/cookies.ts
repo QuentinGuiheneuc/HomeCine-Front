@@ -17,7 +17,9 @@ export function setCookie(name: string, value: string, options: CookieSetOptions
   if (options.expires instanceof Date) parts.push(`Expires=${options.expires.toUTCString()}`)
   else if (typeof options.expires === 'string') parts.push(`Expires=${options.expires}`)
   if (typeof options['max-age'] === 'number') parts.push(`Max-Age=${options['max-age']}`)
-  if (options.path) parts.push(`Path=${options.path}`)
+  // Path=/ par défaut : sans lui, le navigateur prend le dossier de la page (/devices…) et
+  // un TOKEN posé ou effacé depuis /devices/69 ne touche pas celui du serveur (path /).
+  parts.push(`Path=${options.path ?? '/'}`)
   if (options.domain) parts.push(`Domain=${options.domain}`)
   if (options.secure) parts.push('Secure')
   if (options.samesite) parts.push(`SameSite=${options.samesite}`)
