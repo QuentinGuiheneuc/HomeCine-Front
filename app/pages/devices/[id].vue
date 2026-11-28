@@ -161,7 +161,7 @@ async function applyAsound() {
     return
   }
   try {
-    await http.post('/alsa/save', {}, par)
+    await http.post('/alsa/apply', {}, par)
     ok('Apply OK')
     await fetchAll()
   } catch (e: any) {
@@ -173,7 +173,7 @@ async function rollbackAsound() {
   const par = devPar()
   if (!par) return
   try {
-    await http.post('/alsa/rollback', par)
+    await http.post('/alsa/rollback', {}, par)
     ok('Rollback OK')
     await fetchAll()
   } catch (e: any) {
