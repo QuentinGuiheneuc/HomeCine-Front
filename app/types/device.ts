@@ -89,4 +89,4 @@ export type Snapclient = {
 export type BusCard = { key: string, usbByPath: string, channels: number }
 export type BindRow = { out: number, cardKey: string, ch: number }
 
-export type DeviceTab = 'presets' | 'bus' | 'zones' | 'pcms' | 'files' | 'snapcats'
+export type DeviceTab = 'presets' | 'bus' | 'zones' | 'pcms' | 'files' | 'snapcats' | 'volumes' | 'vban' | 'bt' | 'ecran'
