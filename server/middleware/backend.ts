@@ -15,5 +15,8 @@ export default defineEventHandler((event) => {
 
   const { hostServ, portServ } = useRuntimeConfig(event)
   const backend = `http://${process.env.HOST_SERV || hostServ}:${process.env.PORT_SERV || portServ}`
-  return proxyRequest(event, backend + (isProxy ? event.path.slice('/proxy'.length) : event.path))
+  // redirect manual : la 302 (et ses Set-Cookie, ex. /spotify/login) repart au navigateur au lieu d'être suivie ici
+  return proxyRequest(event, backend + (isProxy ? event.path.slice('/proxy'.length) : event.path), {
+    fetchOptions: { redirect: 'manual' }
+  })
 })
