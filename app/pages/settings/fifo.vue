@@ -74,8 +74,9 @@ async function onSaveEdit() {
     editOpen.value = false
     await load()
     await resync()
-  } catch {
-    toast.add({ title: 'Modification impossible', color: 'error' })
+  } catch (e) {
+    // 409 : chemin déjà pris par un autre FIFO
+    toast.add({ title: 'Modification impossible', description: apiError(e), color: 'error' })
   } finally {
     editing.value = false
   }
