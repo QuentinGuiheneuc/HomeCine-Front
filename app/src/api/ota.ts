@@ -36,12 +36,17 @@ export interface OtaClient {
   /** le HP n'a pas répondu en HTTP (éteint, redémarre, ou client d'avant l'OTA) */
   erreur?: string
   aJour: boolean
+  /** empreinte de la clé épinglée par le HP ; null : aucune ; absent : HP d'avant la signature, ou muet */
+  cle?: string | null
+  /** false : pas la clé de ce serveur, /ota/client/install lui sera refusé (401) ; null : inconnu */
+  epingle?: boolean | null
   resultat?: OtaResultat
 }
 
-export async function getOta(): Promise<{ depot: OtaDepot, clients: OtaClient[] }> {
-  const d = unwrap<{ depot: OtaDepot, clients?: OtaClient[] }>(await http.get('/ota/client'))
-  return { depot: d.depot, clients: d.clients ?? [] }
+/** `cle` : empreinte de la clé de signature du serveur (§7) */
+export async function getOta(): Promise<{ depot: OtaDepot, cle?: string, clients: OtaClient[] }> {
+  const d = unwrap<{ depot: OtaDepot, cle?: string, clients?: OtaClient[] }>(await http.get('/ota/client'))
+  return { depot: d.depot, cle: d.cle, clients: d.clients ?? [] }
 }
 
 /** git fetch du clone : combien de commits GitHub a de plus (rien n'est récupéré). 503 = clone absent */
@@ -59,6 +64,29 @@ export async function updateOta(targetIp?: string, force = false) {
   return unwrap<{ commit: string, envoye: string[] }>(
     await http.post('/ota/client/update', { ...(targetIp ? { targetIp } : {}), force })
   )
+}
+
+/* ── install.sh à distance (§3 bis) : signé par le serveur, jamais via /hp ─ */
+
+/** upgrade passe toujours en premier, reboot en dernier et seulement si tout a réussi (le HP les place) */
+export const OTA_ETAPES = ['upgrade', 'base', 'vban', 'snap', 'audio', 'bluetooth', 'display', 'service', 'rootctl', 'reboot'] as const
+export type OtaEtape = typeof OTA_ETAPES[number]
+export type OtaOption = 'source' | 'force'
+
+/** enCours vide et code renseigné : terminé (0 = réussi) */
+export interface OtaInstallSuivi {
+  enCours: string[]
+  code: number | null
+  journal: string | null
+}
+
+/** 202 { ok, unite } : lancé. Statut et corps sont ceux du HP (400, 401, 409), ou 403 / 502 du serveur */
+export async function installOta(targetIp: string, etapes: OtaEtape[], options: OtaOption[] = []) {
+  return unwrap<{ ok: boolean, unite: string }>(await http.post('/ota/client/install', { targetIp, etapes, options }))
+}
+
+export async function suiviInstallOta(targetIp: string): Promise<OtaInstallSuivi> {
+  return unwrap<OtaInstallSuivi>(await http.get('/ota/client/install', { params: { targetIp } }))
 }
 
 /* ── Lecture d'un résultat ──────────────────────────────────────────────── */

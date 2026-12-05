@@ -68,16 +68,17 @@ http.interceptors.response.use(
       (error.response?.data as any)?.error ??
       (error.response?.data as any)?.message ?? ''
     ).toLowerCase()
-    // /spotify/* relaie les 401 de Spotify (compte non lié…), sans rapport avec la session ;
-    // mais /spotify passe aussi par Auth (docs/securite.md) : ses refus portent sur le jeton.
-    const isSpotifyEndpoint = url.includes('/spotify/') && !AUTH_REFUS.includes(dataMsg)
+    // Routes qui relaient des 401 sans rapport avec la session : Spotify (compte non lié…) et
+    // le HP sur /ota/client/install (clé non épinglée, horloge). Elles passent aussi par Auth
+    // (docs/securite.md) : ses refus à lui portent sur le jeton.
+    const relaie401 = (url.includes('/spotify/') || url.includes('/ota/client/install')) && !AUTH_REFUS.includes(dataMsg)
     const looksTokenIssue =
       status === 401 ||
       (status === 403 && /token|revoked|revoqu|expir|jwt|unauthor/.test(dataMsg))
 
     // Token expiré/révoqué sur une route normale → tente UN refresh puis retry.
     // Les requêtes qui échouent pendant ce temps attendent le même refresh.
-    if (looksTokenIssue && !skip && !isAuthEndpoint && !isRefreshEndpoint && !isSpotifyEndpoint && cfg && !cfg._retried) {
+    if (looksTokenIssue && !skip && !isAuthEndpoint && !isRefreshEndpoint && !relaie401 && cfg && !cfg._retried) {
       const newToken = await refreshAccessToken()
       if (!newToken) {
         // Refresh échoué → session morte, redirection login
@@ -92,7 +93,7 @@ http.interceptors.response.use(
     }
 
     // Échec persistant après retry, ou 403 non lié au token → logout
-    if (!skip && !isAuthEndpoint && !isSpotifyEndpoint && (status === 401 || (status === 403 && looksTokenIssue))) {
+    if (!skip && !isAuthEndpoint && !relaie401 && (status === 401 || (status === 403 && looksTokenIssue))) {
       deleteCookie(CookieName.TOKEN)
       redirectToLoginOnce()
     }

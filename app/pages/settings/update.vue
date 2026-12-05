@@ -6,7 +6,10 @@ import {
   pullRepo, getBranches, setBranch,
   type UpdateState, type UpdateRepo, type InstallState, type RepoAction, type RepoBranche
 } from '@/src/api/update'
-import { getOta, verifyOta, fetchOta, updateOta, otaEtat, type OtaDepot, type OtaClient } from '@/src/api/ota'
+import {
+  getOta, verifyOta, fetchOta, updateOta, otaEtat, installOta, suiviInstallOta, OTA_ETAPES,
+  type OtaDepot, type OtaClient, type OtaEtape, type OtaOption, type OtaInstallSuivi
+} from '@/src/api/ota'
 
 definePageMeta({ middleware: 'admin' })
 
@@ -219,7 +222,7 @@ async function onCreate() {
 }
 
 /* ── OTA des HP (HomeCine-Client), cf. HomeCine-Serv/docs/ota.md ────────── */
-const ota = ref<{ depot: OtaDepot | null, clients: OtaClient[] }>({ depot: null, clients: [] })
+const ota = ref<{ depot: OtaDepot | null, cle?: string, clients: OtaClient[] }>({ depot: null, clients: [] })
 const otaPending = ref(false)
 const otaErreur = ref<string | null>(null)
 /* HP à qui une mise à jour a été demandée : suivis jusqu'à leur retour à jour */
@@ -308,6 +311,90 @@ async function onOtaUpdate(ip?: string, force = false) {
   } finally { busy.value = null }
 }
 
+/* ── install.sh à distance sur un HP (docs/ota.md §3 bis) ─────────────────── */
+const OTA_OPTIONS = [
+  { label: 'Snapcast compilé depuis les sources', value: 'source' },
+  { label: 'Reconstruction forcée', value: 'force' }
+]
+const otaInstallOpen = ref(false)
+const otaInstallIp = ref('')
+const otaEtapes = ref<OtaEtape[]>([])
+const otaOptions = ref<OtaOption[]>([])
+/* HP dont l'install est suivie → étapes en cours */
+const otaInstalls = ref(new Map<string, string[]>())
+/* relectures sans réponse tolérées par HP (toutes les 3 s) : ~1 min, ~5 min si le HP redémarre (reboot) */
+const otaTolerance = new Map<string, number>()
+let demonte = false
+
+function openOtaInstall(ip: string) {
+  otaInstallIp.value = ip
+  otaEtapes.value = []
+  otaOptions.value = []
+  otaInstallOpen.value = true
+}
+
+async function onOtaInstall() {
+  const ip = otaInstallIp.value
+  busy.value = `ota-install:${ip}`
+  try {
+    const r = await installOta(ip, otaEtapes.value, otaOptions.value)
+    toast.add({ title: `Install lancée sur ${ip}`, description: r.unite, color: 'success', icon: 'i-lucide-play' })
+    otaInstallOpen.value = false
+    otaInstalls.value.set(ip, [...otaEtapes.value])
+    otaTolerance.set(ip, otaEtapes.value.includes('reboot') ? 100 : 20)
+    relireOtaInstall(ip)
+  } catch (e) {
+    const st = (e as { response?: { status?: number } }).response?.status
+    toast.add({
+      title: st === 409 ? 'Une install est déjà en cours' : 'Install impossible',
+      description: st === 401
+        ? 'Le HP refuse la signature : clé du serveur non épinglée (sudo ./install.sh service sur le HP), ou horloge décalée de plus de 2 min.'
+        : apiError(e),
+      color: st === 409 ? 'warning' : 'error'
+    })
+    // 409 : suivre celle qui tourne déjà ; ses étapes sont inconnues, elle peut finir par un reboot
+    if (st === 409) {
+      otaInstallOpen.value = false
+      otaInstalls.value.set(ip, [])
+      otaTolerance.set(ip, 100)
+      relireOtaInstall(ip)
+    }
+  } finally { busy.value = null }
+}
+
+const relireOtaInstall = (ip: string, echecs = 0) => setTimeout(() => suivreOtaInstall(ip, echecs), 3000)
+
+/* Relit toutes les 3 s tant que enCours n'est pas vide, puis affiche le journal. */
+async function suivreOtaInstall(ip: string, echecs: number) {
+  if (demonte) return
+  const max = otaTolerance.get(ip) ?? 20
+  let s: OtaInstallSuivi
+  try {
+    s = await suiviInstallOta(ip)
+  } catch (e) {
+    // 502 attendu quand une étape redémarre l'agent ou le HP (reboot) ; abandon au-delà de la tolérance
+    if (echecs < max) return relireOtaInstall(ip, echecs + 1)
+    otaInstalls.value.delete(ip)
+    toast.add({ title: `Suivi de l'install perdu (${ip})`, description: apiError(e), color: 'error' })
+    return
+  }
+  if (s.enCours.length) {
+    otaInstalls.value.set(ip, s.enCours)
+    return relireOtaInstall(ip)
+  }
+  // ni en cours ni de code : pas encore démarrée
+  if (s.code === null && echecs < max) return relireOtaInstall(ip, echecs + 1)
+  otaInstalls.value.delete(ip)
+  toast.add({
+    title: s.code === 0 ? `Install terminée (${ip})` : `Install en échec (${ip})`,
+    description: s.code === 0 ? undefined : `code ${s.code}`,
+    color: s.code === 0 ? 'success' : 'error'
+  })
+  outTitle.value = `install ${ip}`
+  outText.value = s.journal || '(aucun journal)'
+  outOpen.value = true
+}
+
 onMounted(() => {
   load()
   loadOta()
@@ -315,6 +402,7 @@ onMounted(() => {
 onUnmounted(() => {
   if (poll) clearInterval(poll)
   if (otaPoll) clearInterval(otaPoll)
+  demonte = true
 })
 </script>
 
@@ -526,6 +614,9 @@ onUnmounted(() => {
         <p v-if="ota.depot.sujet" class="text-xs text-dimmed truncate">
           {{ ota.depot.sujet }}
         </p>
+        <p v-if="ota.cle" class="text-xs text-dimmed truncate">
+          Clé de signature <span class="font-mono" :title="ota.cle">{{ ota.cle.slice(0, 16) }}…</span>
+        </p>
       </template>
     </UPageCard>
 
@@ -578,6 +669,28 @@ onUnmounted(() => {
               >
                 redémarrage…
               </UBadge>
+              <UTooltip
+                v-if="c.epingle === false"
+                :text="`${c.cle ? `Clé épinglée : ${c.cle.slice(0, 16)}… (pas celle du serveur)` : 'Aucune clé épinglée'}. Sur le HP : sudo ./install.sh service`"
+              >
+                <UBadge
+                  color="warning"
+                  variant="subtle"
+                  size="xs"
+                  icon="i-lucide-key-round"
+                >
+                  HP non épinglé
+                </UBadge>
+              </UTooltip>
+              <UBadge
+                v-if="otaInstalls.has(c.ip)"
+                color="warning"
+                variant="subtle"
+                size="xs"
+                icon="i-lucide-loader-circle"
+              >
+                install{{ otaInstalls.get(c.ip)?.length ? ` : ${otaInstalls.get(c.ip)!.join(', ')}` : '…' }}
+              </UBadge>
             </div>
             <p class="text-[11px] text-dimmed font-mono truncate">
               {{ c.commit ? c.commit.slice(0, 7) : c.erreur ? '' : 'jamais mis à jour par l\'OTA' }}
@@ -613,6 +726,15 @@ onUnmounted(() => {
               @click="onOtaUpdate(c.ip, true)"
             />
             <UButton
+              label="Option"
+              size="xs"
+              color="neutral"
+              variant="soft"
+              icon="i-lucide-wrench"
+              :disabled="c.epingle === false || otaInstalls.has(c.ip)"
+              @click="openOtaInstall(c.ip)"
+            />
+            <UButton
               v-if="!c.aJour"
               label="Mettre à jour"
               size="xs"
@@ -625,6 +747,38 @@ onUnmounted(() => {
         </div>
       </UPageCard>
     </div>
+    <!-- Modal : étapes d'install.sh à relancer sur un HP -->
+    <UModal v-model:open="otaInstallOpen" :title="`Relancer install.sh — ${otaInstallIp}`">
+      <template #content>
+        <div class="p-6 space-y-4">
+          <p class="font-medium">
+            Relancer install.sh sur <span class="font-mono">{{ otaInstallIp }}</span>
+          </p>
+          <UFormField label="Étapes" description="Exécutées en root sur le HP, sans SSH.">
+            <UCheckboxGroup v-model="otaEtapes" :items="[...OTA_ETAPES]" />
+          </UFormField>
+          <UFormField label="Options">
+            <UCheckboxGroup v-model="otaOptions" :items="OTA_OPTIONS" />
+          </UFormField>
+          <div class="flex items-center justify-end gap-2 border-t border-default pt-3">
+            <UButton
+              label="Annuler"
+              color="neutral"
+              variant="soft"
+              @click="otaInstallOpen = false"
+            />
+            <UButton
+              label="Lancer"
+              icon="i-lucide-play"
+              color="primary"
+              :loading="busy === `ota-install:${otaInstallIp}`"
+              :disabled="!otaEtapes.length"
+              @click="onOtaInstall"
+            />
+          </div>
+        </div>
+      </template>
+    </UModal>
     <!-- Modal : sortie -->
     <UModal v-model:open="outOpen" :title="`Sortie — ${outTitle}`">
       <template #content>
