@@ -284,6 +284,15 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
           if (msg.method === 'SnapLive.AuthError') {
             status.value = 'error'
             error.value = `Authentification refusée par /snaplive (${msg.reason ?? 'token'})`
+            // unavailable : la base n'a pas pu vérifier le jeton, la session n'y est pour rien → réessayer
+            if (msg.reason === 'unavailable') {
+              error.value = 'Base indisponible côté serveur : nouvel essai dans 5 s'
+              const t = setTimeout(() => {
+                pending.delete(t)
+                connect()
+              }, 5000)
+              pending.add(t)
+            }
           }
         } catch { /* le pont n'envoie rien d'autre en texte */ }
       }
