@@ -15,6 +15,7 @@ const adminLinks: NavigationMenuItem[] = [
   { label: 'Connexions', icon: 'i-lucide-key-round', to: '/settings/credentials' },
   { label: 'Navigateurs', icon: 'i-lucide-monitor', to: '/settings/browsers' },
   { label: 'FIFO', icon: 'i-lucide-file-audio', to: '/settings/fifo' },
+  { label: 'Partages', icon: 'i-lucide-network', to: '/settings/partages' },
   { label: 'Mise à jour', icon: 'i-lucide-refresh-cw', to: '/settings/update' }
 ]
 

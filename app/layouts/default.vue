@@ -25,6 +25,7 @@ const links = computed<NavigationMenuItem[][]>(() => {
           { label: 'Connexions', to: '/settings/credentials', onSelect: () => { open.value = false } },
           { label: 'Navigateurs', to: '/settings/browsers', onSelect: () => { open.value = false } },
           { label: 'FIFO', to: '/settings/fifo', onSelect: () => { open.value = false } },
+          { label: 'Partages', to: '/settings/partages', onSelect: () => { open.value = false } },
           { label: 'Mise à jour', to: '/settings/update', onSelect: () => { open.value = false } }
         ]
       : [])
