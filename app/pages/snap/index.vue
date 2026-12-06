@@ -99,6 +99,12 @@ const offNotif = onNotif((msg) => {
     return
   }
 
+  // refus de Server.DeleteClient (client connecté ou inconnu) : seul le demandeur le reçoit
+  if (msg?.method === 'Server.DeleteClient' && msg.error) {
+    err(`Client non retiré : ${msg.error}`)
+    return
+  }
+
   if (msg?.method === 'Client.OnVolumeChanged' && msg.params) {
     const clientId = String(msg.params.id || '')
     const volume = msg.params.volume as SnapVolume
@@ -383,6 +389,35 @@ function openCreate() {
   newGroupClientIds.value = []
   showCreate.value = true
 }
+/* Snapcast n'a pas de suppression : le proxy vide le groupe (Group.SetClients []), chaque HP
+   repart seul sur le flux du groupe, puis l'état complet revient par Server.GetStatusLocal. */
+function deleteGroup(g: SnapGroup) {
+  if (!g.clients?.length) {
+    // groupe vide : il n'existe déjà plus côté Snapcast
+    groups.value = groups.value.filter(x => x.id !== g.id)
+    return
+  }
+  // un seul HP, hors ligne : Group.Delete le remettrait seul dans un nouveau groupe ; le groupe ne part qu'avec lui
+  if (g.clients.length === 1 && !g.clients[0]!.connected) return forgetClient(g.clients[0]!)
+  if (!confirm(`Supprimer le groupe « ${g.name || g.id} » ? Ses ${g.clients.length} HP seront séparés, chacun sur le flux actuel.`)) return
+  if (send({ method: 'Group.Delete', params: { id: g.id } })) ok('Groupe supprimé')
+  else err('WebSocket non connecté')
+}
+
+/* Clients déconnectés dont snapserver garde le souvenir, chacun dans son groupe.
+   L'état complet revient après chaque suppression ; un client retiré qui se reconnecte revient seul. */
+const horsLigne = computed(() => clients.value.filter(c => !c.connected))
+
+function forgetClient(c: SnapClient) {
+  if (!confirm(`Oublier « ${c.name || c.host?.name || c.id} » ? S'il se reconnecte, il reviendra seul dans un nouveau groupe.`)) return
+  if (!send({ method: 'Server.DeleteClient', params: { id: c.id } })) err('WebSocket non connecté')
+}
+
+function forgetDisconnected() {
+  if (!confirm(`Retirer les ${horsLigne.value.length} clients hors ligne (et leurs groupes vides) ?`)) return
+  if (!send({ method: 'Server.DeleteDisconnected' })) err('WebSocket non connecté')
+}
+
 function sendGroupClientsToProxy(groupId: string, clientIds: string[]) {
   const sent = send({
     method: 'Group.SetClients',
@@ -532,6 +567,16 @@ onUnmounted(() => {
               />
             </UTooltip>
 
+            <UButton
+              v-if="horsLigne.length"
+              color="neutral"
+              variant="soft"
+              icon="i-lucide-user-x"
+              @click="forgetDisconnected"
+            >
+              Retirer les hors ligne ({{ horsLigne.length }})
+            </UButton>
+
             <UButton color="primary" icon="i-lucide-plus" @click="openCreate">
               Nouveau groupe
             </UButton>
@@ -596,14 +641,17 @@ onUnmounted(() => {
                   variant="ghost"
                   @click="rpcGroupSetName(g.id, askGroupName(g.name))"
                 />
-                <UTooltip :text="g.clients?.length ? `Réassigne d'abord les clients` : 'Supprimer localement'">
+                <!-- un seul HP en ligne : supprimer n'effacerait que le nom du groupe -->
+                <UTooltip
+                  v-if="g.clients?.length !== 1 || !g.clients[0]?.connected"
+                  :text="!g.clients?.length ? 'Supprimer localement' : g.clients.length === 1 ? 'Supprimer le groupe et oublier son HP hors ligne' : 'Supprimer le groupe (sépare ses HP)'"
+                >
                   <UButton
                     size="xs"
                     color="error"
                     icon="i-lucide-trash-2"
                     variant="ghost"
-                    :disabled="!!g.clients?.length"
-                    @click="groups = groups.filter(x => x.id !== g.id)"
+                    @click="deleteGroup(g)"
                   />
                 </UTooltip>
               </div>
@@ -650,6 +698,16 @@ onUnmounted(() => {
                     <UBadge :color="c.connected ? 'primary' : 'error'" variant="subtle">
                       {{ alive(c.connected) }}
                     </UBadge>
+
+                    <UTooltip v-if="!c.connected" text="Oublier ce HP">
+                      <UButton
+                        size="xs"
+                        color="error"
+                        variant="ghost"
+                        icon="i-lucide-user-x"
+                        @click="forgetClient(c)"
+                      />
+                    </UTooltip>
 
                     <UTooltip text="Retirer du groupe">
                       <UButton
