@@ -149,7 +149,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
 
     <!-- CONTENU PRINCIPAL -->
     <!-- ⬅️ ICI: flex + flex-col + min-h-0 pour autoriser le scroll interne -->
-    <div class="flex-1 min-h-0 flex flex-col">
+    <div class="flex-1 min-h-0 min-w-0 flex flex-col">
       <!-- Barre de recherche globale (fixe en haut de la colonne) -->
       <UDashboardSearch :groups="groups" />
 
