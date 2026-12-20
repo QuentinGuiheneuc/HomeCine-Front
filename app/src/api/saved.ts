@@ -1,5 +1,5 @@
 import http from '../lib/https'
-import { unpage, pageParams, type LibraryTrack, type LibraryArtist, type LibraryPlaylist, type LibrarySource, type Page, type PageParams } from './library'
+import { unpage, pageParams, sourceKey, type LibraryTrack, type LibraryArtist, type LibraryPlaylist, type LibrarySource, type Page, type PageParams } from './library'
 
 /**
  * Client API « saved » — titres aimés, artistes et playlists suivis (par source).
@@ -56,4 +56,29 @@ export async function addSavedPlaylist(playlist: LibraryPlaylist) {
 
 export async function removeSavedPlaylist(id: number | string) {
   return http.delete(`/library/saved/playlists/${encodeURIComponent(id)}`)
+}
+
+/** Ajoute en tête les playlists suivies absentes de `items` : /library/playlists ne les renvoie pas.
+    Leur id devient celui de la source, pour les ouvrir et les lire comme les autres.
+    shortcut: 100 premières suivies seulement, paginer si quelqu'un en suit davantage */
+export async function withSavedPlaylists(items: LibraryPlaylist[], sources?: LibrarySource[]): Promise<LibraryPlaylist[]> {
+  const suivies = (await getSavedPlaylists(sources, { pageSize: 100 }).catch(() => null))?.items ?? []
+  const vus = new Set(items.map(p => `${p.source}:${p.id}`))
+  const enPlus = suivies
+    .filter(s => s.sourceId != null) // sans id chez la source, ni ouvrable ni lisible
+    .map(s => ({ ...s, id: String(s.sourceId), like: true }))
+    .filter(p => !vus.has(`${p.source}:${p.id}`))
+  return [...enPlus, ...items]
+}
+
+/** Ne plus suivre une playlist de la bibliothèque : le DELETE veut l'id de LIGNE,
+    retrouvé par (source, sourceId) dans la liste des suivies. */
+export async function unsavePlaylist(p: LibraryPlaylist) {
+  const cle = sourceKey(p)
+  for (let page = 1; ; page++) {
+    const r = await getSavedPlaylists([p.source], { page })
+    const ligne = r.items.find(x => String(x.sourceId) === cle)
+    if (ligne) return removeSavedPlaylist(ligne.id)
+    if (!r.hasMore) return
+  }
 }

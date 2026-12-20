@@ -48,6 +48,11 @@ const props = withDefaults(defineProps<{
   userId?: string
   /** Clé de la piste en cours de lecture */
   currentKey?: string
+  /** Playlist suivie (lien gardé dans la bibliothèque) */
+  liked?: boolean
+  /** Copiable dans les playlists maison (POST /library/db-playlists/import) */
+  importable?: boolean
+  importing?: boolean
 }>(), {
   playerHeight: 104,
   hasMore: false,
@@ -55,7 +60,7 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-  (e: 'load-more'): void
+  (e: 'load-more' | 'toggle-save' | 'import'): void
   (e: 'play-in-context', payload: { contextUri?: string; offset: number }): void
   (e: 'enqueue-all'): void
   (e: 'save-track', track: any): void
@@ -149,6 +154,27 @@ function onRowPlay(idx: number) {
           <div class="mt-3 flex items-center gap-2">
             <UButton icon="i-lucide-play" size="sm" @click="onHeaderPlay">Lire</UButton>
             <UButton icon="i-lucide-shuffle" size="sm" variant="ghost" color="neutral" @click="onHeaderPlay" />
+            <UButton
+              v-if="!isLiked"
+              :icon="liked ? 'mdi:heart' : 'mdi:heart-outline'"
+              :color="liked ? 'primary' : 'neutral'"
+              :title="liked ? 'Ne plus suivre' : 'Suivre cette playlist'"
+              size="sm"
+              variant="ghost"
+              @click="emit('toggle-save')"
+            />
+            <UButton
+              v-if="importable"
+              icon="i-lucide-download"
+              size="sm"
+              variant="soft"
+              color="neutral"
+              :loading="importing"
+              title="Copier ses titres dans une playlist maison"
+              @click="emit('import')"
+            >
+              Copier dans mes playlists
+            </UButton>
           </div>
         </div>
       </div>

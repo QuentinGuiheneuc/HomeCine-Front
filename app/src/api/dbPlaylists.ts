@@ -33,8 +33,9 @@ export async function createDbPlaylist(
   return unwrap(await http.post('/library/db-playlists', body))
 }
 
-/** Importe une playlist externe par URL (ex: YouTube) → { id, name, count } */
-export async function importDbPlaylist(payload: { source: string; url: string; name?: string }): Promise<{ id: number | string; name: string; count: number }> {
+/** Copie une playlist externe (ex: YouTube), par URL ou par id, dans les playlists maison → { id, name, count }.
+ *  `limit` : pistes copiées, 500 par défaut, 1000 au plus. */
+export async function importDbPlaylist(payload: { source: string, url?: string, id?: string, name?: string, limit?: number }): Promise<{ id: number | string; name: string; count: number }> {
   return unwrap(await http.post('/library/db-playlists/import', payload))
 }
 

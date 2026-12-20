@@ -9,6 +9,7 @@ import {
 } from '@/src/api/library'
 import { getGenres, type Genre } from '@/src/api/genres'
 import { importDbPlaylist, createDbPlaylist } from '@/src/api/dbPlaylists'
+import { withSavedPlaylists } from '@/src/api/saved'
 import HScroll from '@/components/spotify/components/HScroll.vue'
 import { useLibrarySources } from '@/composables/useLibrarySources'
 
@@ -267,7 +268,7 @@ async function loadHome() {
       getCategories({ sources: sources }).catch(() => []),
       getGenres().catch(() => []),
     ])
-    playlists.value = pl.items as any[]
+    playlists.value = await withSavedPlaylists(pl.items as any[], sources)
     albums.value    = al.items as any[]
     artists.value   = ar.items as any[]
     homePage.value    = { playlists: pl.page, albums: al.page, artists: ar.page }

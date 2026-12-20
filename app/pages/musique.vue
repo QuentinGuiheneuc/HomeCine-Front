@@ -10,9 +10,9 @@ import SavedDetail from '@/components/spotify/components/SavedDetail.vue'
 import TrackListView from '@/components/spotify/components/TrackListView.vue'
 import { useEventListener } from '@vueuse/core'
 import {
-  getDbPlaylists, createDbPlaylist, addDbPlaylistTrack, playDbPlaylist, type DbPlaylist
+  getDbPlaylists, createDbPlaylist, addDbPlaylistTrack, playDbPlaylist, importDbPlaylist, type DbPlaylist
 } from '@/src/api/dbPlaylists'
-import { addSavedTrack, removeSavedTrack, addSavedArtist, addSavedPlaylist, removeSavedPlaylist } from '@/src/api/saved'
+import { addSavedTrack, removeSavedTrack, addSavedArtist, addSavedPlaylist, unsavePlaylist } from '@/src/api/saved'
 import {
   getPlaylistTracks, getAlbumTracks, getArtistTracks, getArtistAlbumsPage, getProviders,
   getCategoryTracks, getTrackliste, getLikedByArtist, enrichTrack, searchEnrich, resolveCoverUrl,
@@ -209,6 +209,7 @@ const playlistDetail = ref<any>(null)
 const albumDetail    = ref<any>(null)
 const artistDetail   = ref<any>(null)
 const currentArtist  = ref<LibraryArtist | null>(null)  // objet original (pour le suivi)
+const currentPlaylist = ref<LibraryPlaylist | null>(null) // objet original (suivi, copie)
 
 /* Index uri → LibraryTrack original (pour l'enqueue depuis les Item*) */
 let trackByUri = new Map<string, LibraryTrack>()
@@ -329,6 +330,7 @@ async function openPlaylist(p: LibraryPlaylist) {
   clearAll()
   viewType.value = 'playlist'
   currentCtx.value = { source: p.source, id: p.id, lecteurId: (p as any).lecteurId }
+  currentPlaylist.value = p
   loading.value = true; error.value = null
   // En-tête visible immédiatement (même si les pistes échouent)
   playlistDetail.value = mapPlaylistDetail(p, [])
@@ -344,6 +346,9 @@ async function openPlaylist(p: LibraryPlaylist) {
     detailTracksPage.value = 1
     detailTracksHasMore.value = res.hasMore
     indexTracks(res.items)
+    // cœur juste même ouverte hors des listes (recherche, catégorie) ; absent → on garde p.like
+    const aime = (res as { like?: boolean }).like
+    if (aime !== undefined && currentPlaylist.value) currentPlaylist.value.like = aime
     playlistDetail.value = mapPlaylistDetail(p, res.items)
     playlistDetail.value.tracks.total = res.total
   } catch (e: any) {
@@ -893,7 +898,7 @@ async function onSavePlaylist(p: LibraryPlaylist) {
   const liked = !!p.like
   try {
     if (liked) {
-      await removeSavedPlaylist(sourceKey(p))
+      await unsavePlaylist(p)
       p.like = false
       toast.add({ title: 'Playlist retirée', description: p.name, color: 'neutral', icon: 'i-lucide-heart-off' })
     } else {
@@ -901,7 +906,29 @@ async function onSavePlaylist(p: LibraryPlaylist) {
       p.like = true
       toast.add({ title: 'Playlist suivie', description: p.name, color: 'success', icon: 'i-lucide-heart' })
     }
+    reloadSidebarDb() // les suivies sont listées dans la barre latérale
   } catch { toast.add({ title: 'Action impossible', color: 'error' }) }
+}
+
+/* Copie les pistes de la playlist ouverte dans une playlist maison (elles gardent leur source) */
+const importingPlaylist = ref(false)
+async function onImportPlaylist() {
+  const p = currentPlaylist.value
+  if (!p) return
+  importingPlaylist.value = true
+  try {
+    const res = await importDbPlaylist({ source: p.source, id: p.id, name: p.name, limit: 1000 })
+    reloadSidebarDb()
+    toast.add({
+      title: 'Playlist copiée dans vos playlists',
+      description: `${res.name} · ${res.count} titres`,
+      color: 'success',
+      icon: 'i-lucide-download',
+      actions: [{ label: 'Ouvrir', onClick: () => openDbPlaylist({ id: res.id, name: res.name } as DbPlaylist) }]
+    })
+  } catch (e) {
+    toast.add({ title: 'Copie impossible', description: apiError(e), color: 'error' })
+  } finally { importingPlaylist.value = false }
 }
 
 async function onFollowArtist(a: LibraryArtist) {
@@ -1031,6 +1058,11 @@ onMounted(loadLecteurs)
                   :has-more="detailTracksHasMore"
                   :loading-more="detailTracksMore"
                   :current-key="nowPlayingKey"
+                  :liked="!!currentPlaylist?.like"
+                  :importable="currentPlaylist?.source === 'youtube'"
+                  :importing="importingPlaylist"
+                  @toggle-save="currentPlaylist && onSavePlaylist(currentPlaylist)"
+                  @import="onImportPlaylist"
                   @play-in-context="onPlaylistRow"
                   @enqueue-all="() => playContextCurrent('playlist')"
                   @save-track="onSaveTrack"

@@ -6,6 +6,7 @@ import {
   type LibraryPlaylist, type LibraryAlbum, type LibraryArtist
 } from '@/src/api/library'
 import { getDbPlaylists, createDbPlaylist, type DbPlaylist } from '@/src/api/dbPlaylists'
+import { withSavedPlaylists } from '@/src/api/saved'
 import { useLibrarySources } from '@/composables/useLibrarySources'
 
 const { menue } = useDashboard()
@@ -26,7 +27,13 @@ const emit = defineEmits<{
 }>()
 
 /* Permet au parent de rafraîchir la liste perso (après changements) */
-defineExpose({ reloadDb: () => loadDb() })
+// les playlists maison s'affichent dans la liste de l'onglet (source "playlist") : la recharger aussi
+defineExpose({
+  reloadDb: () => {
+    loadDb()
+    reload()
+  }
+})
 
 function playCtx(item: any, type: 'playlist' | 'album' | 'artist') {
   emit('play-context', { source: item.source, type, id: resolveId(item), title: item.name, kind: item.kind })
@@ -124,7 +131,7 @@ async function reload() {
       hm = res.hasMore
       if (!hm) break
     }
-    ;(listOf(sec).value as any[]) = items
+    ;(listOf(sec).value as any[]) = sec === 'playlists' && !q.value ? await withSavedPlaylists(items, selectedSources.value) : items
     page.value = loaded
     hasMore.value = hm
   } catch { /* liste indisponible */ }

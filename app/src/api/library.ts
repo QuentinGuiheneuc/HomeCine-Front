@@ -467,8 +467,11 @@ export async function getPlaylists(opts: { category?: string; q?: string; source
 }
 
 /** Pistes d'une playlist (paginé) */
-export async function getPlaylistTracks(source: LibrarySource, id: string, opts: PageParams = {}): Promise<Page<LibraryTrack>> {
-  return unpage<LibraryTrack>(await http.get(`/library/playlists/${source}/${encodeURIComponent(id)}/tracks`, { params: pageParams(opts, source) }))
+/** `like` (racine de la page) : la playlist elle-même est aimée ; absent sur un serveur plus ancien */
+export async function getPlaylistTracks(source: LibrarySource, id: string, opts: PageParams = {}): Promise<Page<LibraryTrack> & { like?: boolean }> {
+  const res = await http.get(`/library/playlists/${source}/${encodeURIComponent(id)}/tracks`, { params: pageParams(opts, source) })
+  const like = (res.data?.data ?? res.data)?.like
+  return { ...unpage<LibraryTrack>(res), like: typeof like === 'boolean' ? like : undefined }
 }
 
 /** Enfile toute la playlist dans le lecteur relié */
