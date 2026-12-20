@@ -14,6 +14,7 @@ import HpVolumes from '@/components/hp/HpVolumes.vue'
 import HpVbanSortie from '@/components/hp/HpVbanSortie.vue'
 import HpBluetooth from '@/components/hp/HpBluetooth.vue'
 import HpEcranBatterie from '@/components/hp/HpEcranBatterie.vue'
+import HpInfo from '@/components/hp/HpInfo.vue'
 
 const device = ref<Device | null>(null)
 const router = useRouter()
@@ -22,6 +23,7 @@ const { ok, ko, info } = useToastHelpers()
 const tab = ref<DeviceTab>('presets')
 /* Onglets servis par l'agent du HP via /hp/<ip>/… : ni ALSA, ni Apply / Rollback */
 const ONGLETS_HP: { tab: DeviceTab, label: string }[] = [
+  { tab: 'info', label: 'Infos' },
   { tab: 'volumes', label: 'Volumes' },
   { tab: 'vban', label: 'VBAN & sortie' },
   { tab: 'bt', label: 'Bluetooth' },
@@ -641,6 +643,7 @@ onMounted(async () => {
       <HpVbanSortie v-if="tab === 'vban'" :hp="hp" />
       <HpBluetooth v-if="tab === 'bt'" :hp="hp" />
       <HpEcranBatterie v-if="tab === 'ecran'" :hp="hp" />
+      <HpInfo v-if="tab === 'info'" :hp="hp" />
     </template>
 
     <!-- PRESETS -->

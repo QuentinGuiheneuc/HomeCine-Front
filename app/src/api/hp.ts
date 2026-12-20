@@ -124,3 +124,55 @@ export interface MixPaire {
   paire: string
   canaux: number[]
 }
+
+/* ── Tout le HP (/info) ─────────────────────────────────────────────────── */
+/** Un mode annoncé par une carte USB ; `debits` = [min, max] si `continu` */
+export interface InfoMode {
+  formats: string[]
+  bits: number | null
+  canaux: number | null
+  debits: number[]
+  continu: boolean
+}
+
+/** Ce qui passe en ce moment sur un périphérique (pcm0p, pcm0c…) */
+export interface InfoEnCours {
+  format: string | null
+  canaux: number | null
+  debit: number | null
+}
+
+/** GET /info : toujours 200 ; chaque route incluse vaut sa réponse exacte, ou { error } si elle a échoué */
+export interface InfoHp {
+  'systeme': {
+    hostname: string
+    os: string
+    node: string
+    heure: string // ISO 8601, UTC
+    fuseau: string
+    demarre: string // démarrage de la machine, ISO 8601 UTC
+    ntp: boolean | null
+    uptime_s: number
+    temperatures: { capteur: string, celsius: number | null }[] | null
+    charge: [number, number, number]
+    memoire: { total: number, libre: number } // octets
+    reseau: { interface: string, ip: string, masque: string, mac: string }[]
+  }
+  'son': {
+    numero: number
+    id: string
+    nom: string
+    lecture: InfoMode[]
+    capture: InfoMode[]
+    actuel: Record<string, InfoEnCours | null>
+  }[] | null
+  '/ota/client': unknown
+  '/ups/status': unknown
+  '/output/cartes': unknown
+  '/amixser/': unknown
+  '/amixser/pcm': unknown
+  '/vban/status': unknown
+  '/vban/canaux': unknown
+  '/display/status': unknown
+  '/alsa/usb': unknown
+}
