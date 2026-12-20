@@ -214,6 +214,31 @@ async function setClientVolume(clientId: string, percent: number) {
   }
 }
 
+/* Volume de groupe, comme Snapweb (Snapcast n'en a pas) : moyenne des HP connectés ;
+   chacun suit en proportion, écarts gardés, 0 et 100 restent atteignables. */
+const connectes = (g: SnapGroup) => (g.clients ?? []).filter(c => c.connected)
+const moyenneVolume = (g: SnapGroup) =>
+  connectes(g).reduce((s, c) => s + Number(c.config?.volume?.percent ?? 0), 0) / (connectes(g).length || 1)
+
+function setGroupVolume(g: SnapGroup, cible: number) {
+  const moy = moyenneVolume(g)
+  if (cible === moy) return
+  for (const c of connectes(g)) {
+    const v = Number(c.config?.volume?.percent ?? 0)
+    setClientVolume(c.id, Math.round(cible < moy ? v - v * (moy - cible) / moy : v + (100 - v) * (cible - moy) / (100 - moy)))
+  }
+}
+
+/* Mute du groupe (Group.SetMute) : coupe tout le groupe, sans toucher au mute de chaque HP */
+async function toggleGroupMute(g: SnapGroup) {
+  try {
+    await rpc('Group.SetMute', { id: g.id, mute: !g.muted })
+    g.muted = !g.muted
+  } catch (e) {
+    err((e as Error)?.message || 'Group.SetMute a échoué')
+  }
+}
+
 async function toggleMute(clientId: string, v?: SnapVolume) {
   const muted = !!v?.muted
   const percent = Number(v?.percent ?? 0)
@@ -680,6 +705,34 @@ onUnmounted(() => {
                   <div class="font-medium truncate">{{ opt.label }}</div>
                 </div>
               </div>
+            </div>
+
+            <!-- Volume du groupe : à partir de 2 HP connectés -->
+            <div v-if="connectes(g).length >= 2" class="mt-4">
+              <div class="flex items-center justify-between text-sm text-dimmed mb-1">
+                <span>Volume du groupe</span>
+                <div class="flex items-center gap-2">
+                  <UBadge variant="subtle">
+                    {{ Math.round(moyenneVolume(g)) }}%
+                  </UBadge>
+                  <UButton
+                    size="xs"
+                    :color="g.muted ? 'error' : 'neutral'"
+                    :icon="g.muted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'"
+                    :aria-label="g.muted ? 'Rétablir le son du groupe' : 'Couper le son du groupe'"
+                    @click="toggleGroupMute(g)"
+                  />
+                </div>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                :value="Math.round(moyenneVolume(g))"
+                class="w-full accent-current h-1.5 range-primary-0"
+                @input="setGroupVolume(g, ($event.target as HTMLInputElement).valueAsNumber)"
+              >
             </div>
 
             <div v-if="g.clients?.length" class="mt-4 space-y-3">
