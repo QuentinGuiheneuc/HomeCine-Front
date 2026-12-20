@@ -68,19 +68,20 @@ function toggleSource(id: LibrarySource) {
 }
 
 /* ── Recherche ───────────────────────────────────────────────────────────── */
-const searchQuery   = ref('')
+/* useState : la home est démontée à l'ouverture d'une playlist/album → la recherche survit au retour */
+const searchQuery   = useState('home-search-q', () => '')
 const searchLoading = ref(false)
-const results       = ref<SearchResult>({})
+const results       = useState<SearchResult>('home-search-results', () => ({}))
 const isSearching   = computed(() => searchQuery.value.trim().length > 0)
 const SEARCH_PAGE   = 10
-const searchPage    = ref(1)
-const searchHasMore = ref(false)
+const searchPage    = useState('home-search-page', () => 1)
+const searchHasMore = useState('home-search-more', () => false)
 const searchMore    = ref(false)
 
 /* Pagination par section (albums / artistes / playlists) — même principe que les titres */
 type SearchSection = 'albums' | 'artists' | 'playlists'
-const secPage    = ref<Record<SearchSection, number>>({ albums: 1, artists: 1, playlists: 1 })
-const secHasMore = ref<Record<SearchSection, boolean>>({ albums: false, artists: false, playlists: false })
+const secPage    = useState<Record<SearchSection, number>>('home-search-sec-page', () => ({ albums: 1, artists: 1, playlists: 1 }))
+const secHasMore = useState<Record<SearchSection, boolean>>('home-search-sec-more', () => ({ albums: false, artists: false, playlists: false }))
 const secLoading = ref<Record<SearchSection, boolean>>({ albums: false, artists: false, playlists: false })
 
 const doSearch = useDebounceFn(async (q: string) => {
