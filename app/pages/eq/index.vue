@@ -71,12 +71,10 @@ async function postEqPreset() {
   const p = selectedPreset.value
   if (!p) return
 
+  /* configLayouts entier : le fichier de bandes garde la copie des réglages
+     (gains, channel_song…) ; la config du profil fait foi, d'où la fusion */
   const body = {
-    configLayouts: {
-      rate: fs.value,
-      config: selectedLayout.value,
-      path_eq: (p as any).config?.path_eq
-    },
+    configLayouts: { ...(p as any).config, ...p.eq.configLayouts },
     eqListe: p.eq.eqListe
   }
 

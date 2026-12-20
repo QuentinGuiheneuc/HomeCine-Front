@@ -1,213 +1,261 @@
-<script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import http from "@/src/lib/https"
+<script setup lang='ts'>
+/**
+ * Presets d'EQ = templates en fichiers sur le serveur (HomeCine-Serv docs/eq-templates.md).
+ * Un preset sert à créer un profil (POST /eq { template }) ; un profil peut être
+ * enregistré comme preset (PUT /eq/templates/<nom> depuis GET /eq).
+ */
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
   apiCellsToBands,
   bandsToApiCells,
   computeEqCurveWebAudio,
+  type ApiCell,
   type UiBand
-} from "~/utils/eqTools"
+} from '~/utils/eqTools'
+import { CHANNEL_LAYOUTS } from '~/utils/channelLayouts'
+import ChannelSongGrid from '@/components/eq/ChannelSongGrid.vue'
+import {
+  getEqTemplates, getEqTemplate, saveEqTemplate, deleteEqTemplate, createEqFromTemplate, getEqPresets,
+  type EqTemplate, type EqTemplateBand, type EqTemplateInfo
+} from '@/src/api/eq'
 
 const toast = useToast()
 
-type LayoutDef = {
-  channels: number
-  order: string[]
-  indices?: number[]
-}
+/* Labels acceptés par le serveur (ceux des layouts) — ambisonie exclue */
+const LABELS = [...new Set(Object.entries(CHANNEL_LAYOUTS)
+  .filter(([k]) => !k.startsWith('ambisonics'))
+  .flatMap(([, l]) => [...l.order] as string[]))]
+const LAYOUTS = Object.keys(CHANNEL_LAYOUTS)
+const RATES = [44100, 48000, 88200, 96000, 192000]
+const NOM_OK = /^[\w-]{1,64}$/
 
-type EqPayload = {
-  layouts: Record<string, LayoutDef>
-  eqListe: Record<string, any[]>
-  configLayouts?: { rate: number; config: string }
-}
+/* ── Liste ──────────────────────────────────────────────────────────────── */
+const liste = ref<EqTemplateInfo[]>([])
+const pending = ref(true) // charger() part au montage
 
-type ApiPreset = {
-  name: string
-  eq: EqPayload
-  rate: number
-}
-
-const fs = ref(48000)
-const curvePoints = ref(2000)
-const dbRange = ref(36)
-
-const selectedLayout = ref<string>("")
-const selectedPresetName = ref<string>("")
-const selectedChannel = ref<string>("FL")
-
-const canvasRef = ref<HTMLCanvasElement | null>(null)
-
-const presetsData = ref<ApiPreset[]>([])
-const presetsOriginal = ref<ApiPreset[]>([])
-const pending = ref(false)
-const loadError = ref("")
-
-async function fetchEq() {
+async function charger() {
   pending.value = true
-  loadError.value = ""
   try {
-    const res: any = await http.get("/eq")
-    const data: ApiPreset[] = Array.isArray(res?.data) ? res.data : res
-
-    presetsData.value = data || []
-    presetsOriginal.value = JSON.parse(JSON.stringify(presetsData.value))
-
-    if (presetsData.value.length && !selectedPresetName.value) {
-      selectedPresetName.value = presetsData.value[0].name
-    }
-  } catch (e: any) {
-    loadError.value = e?.message || String(e)
+    liste.value = await getEqTemplates()
+  } catch (e) {
+    toast.add({ title: 'Presets indisponibles', description: apiError(e), color: 'error' })
   } finally {
     pending.value = false
   }
 }
+onMounted(charger)
 
-async function postEqPreset() {
-  const p = selectedPreset.value
-  if (!p) return
+/* ── Preset ouvert ──────────────────────────────────────────────────────── */
+const nom = ref('')
+const estNouveau = ref(false)
+const tpl = ref<EqTemplate | null>(null)
+const saving = ref(false)
 
-  const body = {
-    configLayouts: {
-      rate: fs.value,
-      config: selectedLayout.value,
-      path_eq: (p as any).config?.path_eq
-    },
-    eqListe: p.eq.eqListe
-  }
+function poser(t: EqTemplate) {
+  tpl.value = { ...t, channel_song: t.channel_song ?? {}, channels: t.channels ?? {} }
+}
 
+async function ouvrir(name: string) {
   try {
-    await http.post("/eq", body)
-    toast.add({ title: "EQ sauvegardé", color: "success" })
-    presetsOriginal.value = JSON.parse(JSON.stringify(presetsData.value))
-  } catch (e: any) {
-    toast.add({
-      title: "Erreur sauvegarde EQ",
-      description: e?.data?.message || e?.message || String(e),
-      color: "error"
-    })
+    const { description, gain_in_db, gain_out_db, dsp_format, channel_song, channel_map, channels } = await getEqTemplate(name)
+    poser({ description, gain_in_db, gain_out_db, dsp_format, channel_song, channel_map, channels })
+    nom.value = name
+    estNouveau.value = false
+  } catch (e) {
+    toast.add({ title: `Preset ${name} illisible`, description: apiError(e), color: 'error' })
   }
 }
 
-onMounted(fetchEq)
+function nouveau() {
+  poser({ description: '' })
+  nom.value = ''
+  estNouveau.value = true
+}
 
-const presets = computed(() => presetsData.value || [])
-const presetItems = computed(() => presets.value.map(p => ({ label: p.name, value: p.name })))
+/** Champs vides retirés : tout est facultatif côté serveur */
+function nettoyer(t: EqTemplate): EqTemplate {
+  return Object.fromEntries(Object.entries(t).filter(([, v]) => v !== '' && v != null)) as EqTemplate
+}
 
-const selectedPreset = computed(() => {
-  return presets.value.find(p => p.name === selectedPresetName.value) || presets.value[0]
-})
-
-const layoutKeys = computed(() => {
-  const p = selectedPreset.value
-  return p ? Object.keys(p.eq?.layouts || {}) : []
-})
-
-const layoutItems = computed(() =>
-  layoutKeys.value.map(k => ({ label: k, value: k }))
-)
-
-const currentLayoutDef = computed<LayoutDef | null>(() => {
-  const p = selectedPreset.value
-  if (!p) return null
-  return p.eq?.layouts?.[selectedLayout.value] || null
-})
-
-watch(selectedPreset, (p) => {
-  if (!p) return
-  if (typeof p.rate === "number" && p.rate > 0) fs.value = p.rate
-
-  const apiLayout = p.eq?.configLayouts?.config
-  const available = Object.keys(p.eq?.layouts || {})
-  selectedLayout.value = (apiLayout && available.includes(apiLayout)) ? apiLayout : (available[0] || "")
-}, { immediate: true })
-
-const channelItems = computed(() => {
-  const p = selectedPreset.value
-  const def = currentLayoutDef.value
-  if (!p || !def) return []
-
-  const keys = Object.keys(p.eq?.eqListe || {})
-  const order = Array.isArray(def.order) ? def.order : []
-  const final = order.length ? order.filter(ch => keys.includes(ch)) : keys
-  return final.map(ch => ({ label: ch, value: ch }))
-})
-
-watch([channelItems, selectedPresetName, selectedLayout], () => {
-  const items = channelItems.value
-  if (!items.length) return
-  if (!items.some(i => i.value === selectedChannel.value)) {
-    selectedChannel.value = items[0].value
+async function enregistrer() {
+  if (!tpl.value || !NOM_OK.test(nom.value)) return
+  if (estNouveau.value && liste.value.some(x => x.name === nom.value)
+    && !confirm(`Le preset « ${nom.value} » existe déjà. Le remplacer ?`)) return
+  saving.value = true
+  try {
+    poser(await saveEqTemplate(nom.value, nettoyer(tpl.value)))
+    estNouveau.value = false
+    toast.add({ title: `Preset ${nom.value} enregistré`, color: 'success' })
+    await charger()
+  } catch (e) {
+    toast.add({ title: 'Enregistrement impossible', description: apiError(e), color: 'error' })
+  } finally {
+    saving.value = false
   }
+}
+
+async function supprimer(name: string) {
+  if (!confirm(`Supprimer le preset « ${name} » ? Les profils déjà créés avec ne changent pas.`)) return
+  try {
+    await deleteEqTemplate(name)
+    if (nom.value === name && !estNouveau.value) {
+      tpl.value = null
+      nom.value = ''
+    }
+    await charger()
+  } catch (e) {
+    toast.add({ title: 'Suppression impossible', description: apiError(e), color: 'error' })
+  }
+}
+
+/* ── Bandes par canal ───────────────────────────────────────────────────── */
+const canaux = computed(() => Object.keys(tpl.value?.channels ?? {}))
+const canal = ref('')
+const ajoutCanal = ref<string>()
+const canauxLibres = computed(() => LABELS.filter(l => !canaux.value.includes(l)))
+
+watch(canaux, (c) => {
+  if (!c.includes(canal.value)) canal.value = c[0] ?? ''
 }, { immediate: true })
+
+function ajouterCanal() {
+  const l = ajoutCanal.value
+  if (!tpl.value || !l) return
+  tpl.value.channels = { ...tpl.value.channels, [l]: [] }
+  canal.value = l
+  ajoutCanal.value = undefined
+}
+
+function retirerCanal(l: string) {
+  if (!tpl.value) return
+  tpl.value.channels = Object.fromEntries(Object.entries(tpl.value.channels ?? {}).filter(([k]) => k !== l))
+}
+
+/** Bandes d'un preset → cellules complètes : l'ordre du tableau fait foi, défauts du serveur */
+function versCellules(arr: EqTemplateBand[] = []): ApiCell[] {
+  return arr.map((b, i) => ({ '@EQon': '1', '@dblevel': '0', '@Q': '0.707', '@EQtype': '0', '@freq': '1000', ...b, '@cell': String(i + 1) }))
+}
 
 const bands = ref<UiBand[]>([])
 
-function sortBands() {
-  bands.value = bands.value.filter(b => b.cell >= 1).sort((a, b) => a.cell - b.cell)
-}
-
-function loadBandsFromApi() {
-  const p = selectedPreset.value
-  if (!p) return
-  bands.value = apiCellsToBands(p.eq?.eqListe?.[selectedChannel.value] || [])
-  sortBands()
-}
-
-watch([selectedPresetName, selectedChannel], loadBandsFromApi, { immediate: true })
-
-const channelBands = computed(() => {
-  sortBands()
-  return bands.value
-})
+watch([tpl, canal], () => {
+  bands.value = apiCellsToBands(versCellules(tpl.value?.channels?.[canal.value]))
+}, { immediate: true })
 
 watch(bands, () => {
-  const p = selectedPreset.value
-  if (!p) return
-  const channelId = p.eq?.eqListe?.[selectedChannel.value]?.[0]?.["@channel"]
-  if (!p.eq.eqListe) p.eq.eqListe = {}
-  p.eq.eqListe[selectedChannel.value] = bandsToApiCells(bands.value, channelId)
+  const t = tpl.value
+  if (!t?.channels || !(canal.value in t.channels)) return
+  t.channels = { ...t.channels, [canal.value]: bandsToApiCells(bands.value) }
 }, { deep: true })
 
-function toggleBand(cell: number, v: boolean) {
-  const b = bands.value.find(x => x.cell === cell)
-  if (!b) return
+function toggleBand(b: UiBand, v: boolean) {
   b.enabled = v
   if (v && (!b.freq || b.freq < 20)) b.freq = 1000
 }
 
-function resetChannel() {
-  const orig = presetsOriginal.value.find(p => p.name === selectedPresetName.value)
-  if (!orig) return
-  bands.value = apiCellsToBands(orig.eq?.eqListe?.[selectedChannel.value] || [])
-  sortBands()
-}
-
-function addBand(type: UiBand["type"]) {
-  sortBands()
-  const cell = bands.value.length + 1
+function addBand(type: UiBand['type']) {
   bands.value.push({
     id: crypto.randomUUID(),
-    cell,
+    cell: Math.max(0, ...bands.value.map(b => b.cell)) + 1,
     enabled: true,
     type,
-    freq: type === "highpass" ? 80 : type === "lowpass" ? 12000 : type === "lowshelf" ? 80 : type === "highshelf" ? 10000 : 1000,
-    q: 0.9,
-    gainDb: type === "lowshelf" ? 1.5 : type === "highshelf" ? 1.0 : 0
+    freq: type === 'highpass' ? 80 : type === 'lowpass' ? 12000 : type === 'lowshelf' ? 80 : type === 'highshelf' ? 10000 : 1000,
+    q: 0.707,
+    gainDb: type === 'lowshelf' ? 1.5 : type === 'highshelf' ? 1.0 : 0
   })
 }
 
-const eqCurve = shallowRef<{ f: number; db: number }[]>([])
+/* ── Créer un profil depuis ce preset ───────────────────────────────────── */
+const profilOpen = ref(false)
+const profil = ref({ name: '', config: 'stereo', rate: 48000, path_eq: '' })
+
+function ouvrirProfil() {
+  profil.value = { name: nom.value, config: 'stereo', rate: 48000, path_eq: '' }
+  profilOpen.value = true
+}
+
+async function creerProfil() {
+  const p = profil.value
+  if (!p.name.trim()) return
+  try {
+    await createEqFromTemplate({
+      name: p.name.trim(),
+      template: nom.value,
+      config: { config: p.config, rate: p.rate, path_eq: p.path_eq.trim() || `${p.name.trim()}.json` }
+    })
+    toast.add({ title: `Profil ${p.name} créé`, description: 'Visible dans EQ › Profils.', color: 'success' })
+    profilOpen.value = false
+  } catch (e) {
+    toast.add({ title: 'Création du profil impossible', description: apiError(e), color: 'error' })
+  }
+}
+
+/* ── Enregistrer un profil comme preset ─────────────────────────────────── */
+type ProfilEq = {
+  id: number
+  name: string
+  description?: string
+  config?: EqTemplate
+  eq?: { eqListe?: Record<string, EqTemplateBand[]>, configLayouts?: EqTemplate }
+}
+const importOpen = ref(false)
+const profils = ref<ProfilEq[]>([])
+const importId = ref<number>()
+const importNom = ref('')
+
+async function ouvrirImport() {
+  importId.value = undefined
+  importNom.value = ''
+  importOpen.value = true
+  try {
+    profils.value = await getEqPresets() as unknown as ProfilEq[]
+  } catch (e) {
+    toast.add({ title: 'Profils indisponibles', description: apiError(e), color: 'error' })
+  }
+}
+
+async function importerProfil() {
+  const p = profils.value.find(x => x.id === importId.value)
+  const n = importNom.value.trim()
+  if (!p || !NOM_OK.test(n)) return
+  if (liste.value.some(x => x.name === n) && !confirm(`Le preset « ${n} » existe déjà. Le remplacer ?`)) return
+  // réglages : config du profil (fait foi), complétée par eq.configLayouts
+  const c = { ...p.config, ...p.eq?.configLayouts }
+  try {
+    await saveEqTemplate(n, nettoyer({
+      description: p.description || p.name,
+      gain_in_db: c.gain_in_db,
+      gain_out_db: c.gain_out_db,
+      dsp_format: c.dsp_format,
+      channel_song: c.channel_song,
+      channel_map: c.channel_map,
+      channels: p.eq?.eqListe
+    }))
+    toast.add({ title: `Preset ${n} enregistré depuis ${p.name}`, color: 'success' })
+    importOpen.value = false
+    await charger()
+    await ouvrir(n)
+  } catch (e) {
+    toast.add({ title: 'Enregistrement impossible', description: apiError(e), color: 'error' })
+  }
+}
+
+/* ── Courbe du canal ────────────────────────────────────────────────────── */
+const fs = 48000
+const curvePoints = ref(1000)
+const dbRange = ref(24)
+const canvasRef = ref<HTMLCanvasElement | null>(null)
+const eqCurve = shallowRef<{ f: number, db: number }[]>([])
 
 async function recomputeCurve() {
   try {
-    eqCurve.value = await computeEqCurveWebAudio(bands.value, fs.value, curvePoints.value, 20, 20000)
+    eqCurve.value = await computeEqCurveWebAudio(bands.value, fs, curvePoints.value, 20, 20000)
   } catch {
     eqCurve.value = []
   }
 }
 
-watch([bands, fs, curvePoints], recomputeCurve, { deep: true, immediate: true })
+watch([bands, curvePoints], recomputeCurve, { deep: true, immediate: true })
 
 let raf = 0
 function scheduleDraw() {
@@ -227,15 +275,15 @@ function resizeCanvasToDisplaySize(canvas: HTMLCanvasElement) {
   return { rect, dpr }
 }
 
-function cssVar(name: string, fallback = "#00beff") {
-  if (typeof window === "undefined") return fallback
+function cssVar(name: string, fallback = '#00beff') {
+  if (typeof window === 'undefined') return fallback
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
 }
 
 function draw() {
   const canvas = canvasRef.value
   if (!canvas) return
-  const ctx = canvas.getContext("2d")
+  const ctx = canvas.getContext('2d')
   if (!ctx) return
 
   const { rect, dpr } = resizeCanvasToDisplaySize(canvas)
@@ -246,7 +294,7 @@ function draw() {
   const padL = 56, padR = 14, padT = 14, padB = 28
   const r = dbRange.value
   const fMin = 20
-  const fMax = Math.min(20000, fs.value / 2 - 1)
+  const fMax = Math.min(20000, fs / 2 - 1)
 
   const logX = (f: number) => {
     const a = Math.log10(fMin), b = Math.log10(fMax)
@@ -256,50 +304,60 @@ function draw() {
   const yFromDb = (db: number) => (1 - (db + r) / (2 * r)) * (h - padT - padB) + padT
 
   ctx.clearRect(0, 0, w, h)
-  ctx.fillStyle = cssVar("--ui-color-neutral-700")
+  ctx.fillStyle = cssVar('--ui-color-neutral-700')
   ctx.fillRect(0, 0, w, h)
-  ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, monospace"
-  ctx.textBaseline = "middle"
+  ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace'
+  ctx.textBaseline = 'middle'
   ctx.lineWidth = 2
-  ctx.strokeStyle = "rgba(255,255,255,0.10)"
-  ctx.fillStyle = "rgba(255,255,255,0.65)"
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)'
+  ctx.fillStyle = 'rgba(255,255,255,0.65)'
 
   for (let db = -r; db <= r; db += 6) {
     const y = yFromDb(db)
-    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(padL, y)
+    ctx.lineTo(w - padR, y)
+    ctx.stroke()
     ctx.fillText(`${db} dB`, 8, y)
   }
 
-  ctx.strokeStyle = "rgba(255,255,255,0.25)"
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)'
   ctx.lineWidth = 1.5
-  ctx.beginPath(); ctx.moveTo(padL, yFromDb(0)); ctx.lineTo(w - padR, yFromDb(0)); ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(padL, yFromDb(0))
+  ctx.lineTo(w - padR, yFromDb(0))
+  ctx.stroke()
 
   const ticks = [20, 30, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].filter(f => f <= fMax)
   ctx.lineWidth = 1
-  ctx.strokeStyle = "rgba(255,255,255,0.10)"
-  ctx.fillStyle = "rgba(255,255,255,0.65)"
-  ctx.textBaseline = "alphabetic"
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)'
+  ctx.fillStyle = 'rgba(255,255,255,0.65)'
+  ctx.textBaseline = 'alphabetic'
 
   for (const f of ticks) {
     const x = xFromF(f)
-    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, h - padB); ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(x, padT)
+    ctx.lineTo(x, h - padB)
+    ctx.stroke()
     const label = f >= 1000 ? `${f / 1000}k` : `${f}`
     ctx.fillText(label, x - ctx.measureText(label).width / 2, h - 10)
   }
 
   const pts = eqCurve.value
   if (!pts.length) {
-    ctx.fillStyle = "rgba(255,255,255,0.7)"
-    ctx.fillText("No curve data", padL, padT + 14)
+    ctx.fillStyle = 'rgba(255,255,255,0.7)'
+    ctx.fillText('No curve data', padL, padT + 14)
     return
   }
 
-  ctx.strokeStyle = cssVar("--ui-color-primary-600")
+  ctx.strokeStyle = cssVar('--ui-color-primary-600')
   ctx.lineWidth = 2
   ctx.beginPath()
-  for (let i = 0; i < pts.length; i++) {
-    const x = xFromF(pts[i].f), y = yFromDb(pts[i].db)
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+  for (const [i, p] of pts.entries()) {
+    const x = xFromF(p.f), y = yFromDb(p.db)
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
   }
   ctx.stroke()
 }
@@ -307,155 +365,481 @@ function draw() {
 onMounted(async () => {
   await nextTick()
   scheduleDraw()
-  window.addEventListener("resize", scheduleDraw)
+  window.addEventListener('resize', scheduleDraw)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener("resize", scheduleDraw)
+  window.removeEventListener('resize', scheduleDraw)
   cancelAnimationFrame(raf)
 })
-watch([eqCurve, dbRange], scheduleDraw)
+/* le canvas n'existe qu'une fois un preset ouvert */
+watch([eqCurve, dbRange, canvasRef], scheduleDraw)
 </script>
 
 <template>
   <div class="flex flex-col min-h-0 flex-1 min-w-0">
-    <UDashboardNavbar class="sticky top-1 z-20 bg-background/80 backdrop-blur border-b border-default" style="height: 130px;">
-      <template #leading>
-        <UPageCard
-          title="EQ par canal"
-          :description="`Preset: ${selectedPresetName || '—'} • Layout: ${selectedLayout} • Canal: ${selectedChannel} • fs: ${fs}Hz`"
-          variant="naked"
-          orientation="horizontal"
-          :ui="{ container: 'p-4 sm:p-4 gap-3' }"
-          class="mb-0 flex items-center"
+    <UDashboardNavbar title="Presets EQ" class="sticky top-1 z-20 bg-background/80 backdrop-blur border-b border-default">
+      <template #right>
+        <UButton
+          color="neutral"
+          variant="soft"
+          icon="i-lucide-refresh-cw"
+          :loading="pending"
+          @click="charger"
+        />
+        <UButton
+          color="neutral"
+          variant="soft"
+          icon="i-lucide-import"
+          @click="ouvrirImport"
         >
-          <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:ms-auto">
-            <USelect v-model="selectedPresetName" :items="presetItems" class="min-w-[160px]" />
-            <USelect v-model="selectedLayout" :items="layoutItems" class="min-w-[160px]" />
-            <UInput v-model.number="fs" type="number" :min="8000" :max="192000" class="w-[130px]" />
-            <UButton color="neutral" variant="soft" :loading="pending" @click="fetchEq">Reload</UButton>
-            <UButton color="neutral" variant="soft" @click="resetChannel">Reset canal</UButton>
-            <UButton color="primary" icon="i-lucide-save" @click="postEqPreset">Sauvegarder</UButton>
-          </div>
-
-          <div v-if="loadError" class="text-sm text-red-500">{{ loadError }}</div>
-
-          <div class="flex flex-1 gap-1">
-            <UButton
-              v-for="it in channelItems"
-              :key="it.value"
-              size="xs"
-              :color="it.value === selectedChannel ? 'primary' : 'neutral'"
-              :variant="it.value === selectedChannel ? 'solid' : 'soft'"
-              @click="selectedChannel = it.value"
-            >
-              {{ it.label }}
-            </UButton>
-          </div>
-        </UPageCard>
+          Depuis un profil
+        </UButton>
+        <UButton icon="i-lucide-plus" @click="nouveau">
+          Nouveau preset
+        </UButton>
       </template>
     </UDashboardNavbar>
 
     <main class="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-2 sm:px-6 lg:px-8">
-      <div class="w-full lg:max-w-12xl py-6 sm:py-8 lg:py-12 space-y-6">
-        <UCard>
-          <div class="flex flex-wrap gap-3 items-end">
-            <div class="min-w-[160px]">
-              <div class="text-sm text-dimmed mb-1">Points</div>
-              <UInput v-model.number="curvePoints" type="number" :min="64" :max="2048" />
-            </div>
-            <div class="min-w-[160px]">
-              <div class="text-sm text-dimmed mb-1">dB range (±)</div>
-              <UInput v-model.number="dbRange" type="number" :min="6" :max="36" />
-            </div>
-
-            <div class="ms-auto flex flex-wrap gap-2">
-              <UButton size="sm" color="neutral" variant="soft" @click="addBand('highpass')">+ HPF</UButton>
-              <UButton size="sm" color="neutral" variant="soft" @click="addBand('lowshelf')">+ LowShelf</UButton>
-              <UButton size="sm" color="neutral" variant="soft" @click="addBand('peaking')">+ Peaking</UButton>
-              <UButton size="sm" color="neutral" variant="soft" @click="addBand('highshelf')">+ HighShelf</UButton>
-              <UButton size="sm" color="neutral" variant="soft" @click="addBand('lowpass')">+ LPF</UButton>
-            </div>
+      <div class="w-full py-4 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-4">
+        <!-- Liste -->
+        <UCard :ui="{ body: 'p-2 sm:p-2' }">
+          <div v-if="!liste.length" class="text-sm text-dimmed p-2">
+            {{ pending ? 'Chargement…' : 'Aucun preset.' }}
           </div>
-
-          <div class="mt-4">
-            <canvas ref="canvasRef" class="w-full h-[360px] rounded-md border border-default/60" />
+          <div
+            v-for="t in liste"
+            :key="t.name"
+            class="flex items-start gap-2 rounded-md px-2 py-1.5 cursor-pointer hover:bg-elevated"
+            :class="t.name === nom && !estNouveau ? 'bg-elevated' : ''"
+            @click="ouvrir(t.name)"
+          >
+            <div class="min-w-0 flex-1">
+              <div class="font-medium truncate">
+                {{ t.name }}
+              </div>
+              <div v-if="t.description" class="text-xs text-dimmed truncate">
+                {{ t.description }}
+              </div>
+              <div v-if="t.error" class="text-xs text-error">
+                {{ t.error }}
+              </div>
+            </div>
+            <UButton
+              size="xs"
+              color="error"
+              variant="ghost"
+              icon="i-lucide-trash-2"
+              @click.stop="supprimer(t.name)"
+            />
           </div>
         </UCard>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-6 gap-4">
-          <UCard
-            v-for="b in channelBands"
-            :key="b.id"
-            class="flex flex-col mb-0"
-            :ui="{ body: 'p-1 sm:p-4' }"
-          >
-            <div class="flex items-center justify-between px-1">
-              <div class="font-medium">Cell {{ b.cell }}</div>
-              <UCheckbox
-                :model-value="b.enabled"
-                label="ON"
-                @update:model-value="(v: boolean) => toggleBand(b.cell, v)"
-              />
+        <!-- Éditeur -->
+        <div v-if="!tpl" class="text-sm text-dimmed p-4">
+          Choisis un preset, ou crée-en un.
+        </div>
+        <div v-else class="space-y-4 min-w-0">
+          <UCard>
+            <div class="flex flex-wrap items-end gap-3">
+              <div class="min-w-[180px]">
+                <div class="text-sm text-dimmed mb-1">
+                  Nom
+                </div>
+                <UInput v-if="estNouveau" v-model="nom" placeholder="salon_71" />
+                <div v-else class="font-semibold h-8 flex items-center">
+                  {{ nom }}
+                </div>
+              </div>
+              <div class="flex-1 min-w-[220px]">
+                <div class="text-sm text-dimmed mb-1">
+                  Description
+                </div>
+                <UInput v-model="tpl.description" class="w-full" />
+              </div>
+              <div class="w-28">
+                <div class="text-sm text-dimmed mb-1">
+                  Gain entrée (dB)
+                </div>
+                <UInput v-model.number="tpl.gain_in_db" type="number" step="0.5" />
+              </div>
+              <div class="w-28">
+                <div class="text-sm text-dimmed mb-1">
+                  Gain sortie (dB)
+                </div>
+                <UInput
+                  v-model.number="tpl.gain_out_db"
+                  type="number"
+                  step="0.5"
+                  :max="12"
+                />
+              </div>
+              <div class="w-28">
+                <div class="text-sm text-dimmed mb-1">
+                  Format DSP
+                </div>
+                <USelect v-model="tpl.dsp_format" :items="['f32', 's16']" placeholder="défaut" />
+              </div>
             </div>
-
-            <div class="mt-3 space-y-4">
-              <div class="m-0">
-                <div class="text-sm text-dimmed mb-1">Type</div>
-                <USelect
-                  v-model="b.type"
-                  :items="[
-                    { label: 'Peaking', value: 'peaking' },
-                    { label: 'Low shelf', value: 'lowshelf' },
-                    { label: 'High shelf', value: 'highshelf' },
-                    { label: 'HPF', value: 'highpass' },
-                    { label: 'LPF', value: 'lowpass' }
-                  ]"
-                />
-              </div>
-
-              <div class="m-0">
-                <div class="flex items-center justify-between">
-                  <div class="text-sm text-dimmed">Freq</div>
-                  <UBadge variant="subtle">{{ b.freq }} Hz</UBadge>
-                </div>
-                <input
-                  type="range" min="20" max="20000" step="1"
-                  class="w-full accent-current h-1.5 range-primary-0"
-                  :value="b.freq"
-                  @input="b.freq = ($event.target as HTMLInputElement).valueAsNumber"
-                />
-              </div>
-
-              <div class="m-0">
-                <div class="flex items-center justify-between">
-                  <div class="text-sm text-dimmed">Q / S</div>
-                  <UBadge variant="subtle">{{ b.q.toFixed(2) }}</UBadge>
-                </div>
-                <input
-                  type="range" min="-20" max="63" step="0.01"
-                  class="w-full accent-current h-1.5 range-primary-0"
-                  :value="b.q"
-                  @input="b.q = Number(($event.target as HTMLInputElement).value)"
-                />
-              </div>
-
-              <div class="m-0">
-                <div class="flex items-center justify-between">
-                  <div class="text-sm text-dimmed">Gain</div>
-                  <UBadge variant="subtle">{{ b.gainDb.toFixed(1) }} dB</UBadge>
-                </div>
-                <input
-                  type="range" min="-38" max="18" step="0.1"
-                  class="w-full accent-current h-1.5 range-primary-0"
-                  :disabled="b.type === 'highpass' || b.type === 'lowpass'"
-                  :value="b.gainDb"
-                  @input="b.gainDb = Number(($event.target as HTMLInputElement).value)"
-                />
-              </div>
+            <div v-if="estNouveau && nom && !NOM_OK.test(nom)" class="text-xs text-error mt-2">
+              Nom : lettres, chiffres, _ et -, 64 caractères au plus.
+            </div>
+            <div class="flex flex-wrap gap-2 mt-4">
+              <UButton
+                icon="i-lucide-save"
+                :loading="saving"
+                :disabled="!NOM_OK.test(nom)"
+                @click="enregistrer"
+              >
+                Enregistrer
+              </UButton>
+              <UButton
+                color="neutral"
+                variant="soft"
+                icon="i-lucide-sliders-horizontal"
+                :disabled="estNouveau"
+                @click="ouvrirProfil"
+              >
+                Créer un profil depuis ce preset
+              </UButton>
+              <UButton
+                v-if="!estNouveau"
+                color="error"
+                variant="ghost"
+                icon="i-lucide-trash-2"
+                @click="supprimer(nom)"
+              >
+                Supprimer
+              </UButton>
+            </div>
+            <div v-if="tpl.channel_map?.length" class="text-xs text-dimmed mt-2">
+              Mapping des canaux : {{ tpl.channel_map.join(' · ') }} (appliqué seulement à un profil dont le layout a les mêmes canaux)
+            </div>
+            <div class="text-xs text-dimmed mt-2">
+              Gains et mix gauche/droite s'appliquent au prochain démarrage du lecteur.
             </div>
           </UCard>
+
+          <!-- channel_song -->
+          <UCard>
+            <ChannelSongGrid v-model="tpl.channel_song" :labels="LABELS" />
+          </UCard>
+
+          <!-- Bandes -->
+          <UCard>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="font-medium me-2">
+                Bandes par canal
+              </div>
+              <UButton
+                v-for="c in canaux"
+                :key="c"
+                size="xs"
+                :color="c === canal ? 'primary' : 'neutral'"
+                :variant="c === canal ? 'solid' : 'soft'"
+                @click="canal = c"
+              >
+                {{ c }}
+              </UButton>
+              <USelect
+                v-model="ajoutCanal"
+                :items="canauxLibres"
+                placeholder="Canal"
+                size="xs"
+                class="w-28"
+              />
+              <UButton
+                size="xs"
+                color="neutral"
+                variant="soft"
+                icon="i-lucide-plus"
+                :disabled="!ajoutCanal"
+                @click="ajouterCanal"
+              />
+              <UButton
+                v-if="canal"
+                size="xs"
+                color="error"
+                variant="ghost"
+                icon="i-lucide-trash-2"
+                class="ms-auto"
+                @click="retirerCanal(canal)"
+              >
+                Retirer {{ canal }}
+              </UButton>
+            </div>
+            <div class="text-xs text-dimmed mt-1">
+              Un canal absent du preset garde les bandes par défaut du serveur.
+            </div>
+
+            <template v-if="canal">
+              <div class="flex flex-wrap gap-3 items-end mt-4">
+                <div class="w-28">
+                  <div class="text-sm text-dimmed mb-1">
+                    Points
+                  </div>
+                  <UInput
+                    v-model.number="curvePoints"
+                    type="number"
+                    :min="64"
+                    :max="2048"
+                  />
+                </div>
+                <div class="w-28">
+                  <div class="text-sm text-dimmed mb-1">
+                    dB range (±)
+                  </div>
+                  <UInput
+                    v-model.number="dbRange"
+                    type="number"
+                    :min="6"
+                    :max="36"
+                  />
+                </div>
+                <div class="ms-auto flex flex-wrap gap-2">
+                  <UButton
+                    size="sm"
+                    color="neutral"
+                    variant="soft"
+                    @click="addBand('highpass')"
+                  >
+                    + HPF
+                  </UButton>
+                  <UButton
+                    size="sm"
+                    color="neutral"
+                    variant="soft"
+                    @click="addBand('lowshelf')"
+                  >
+                    + LowShelf
+                  </UButton>
+                  <UButton
+                    size="sm"
+                    color="neutral"
+                    variant="soft"
+                    @click="addBand('peaking')"
+                  >
+                    + Peaking
+                  </UButton>
+                  <UButton
+                    size="sm"
+                    color="neutral"
+                    variant="soft"
+                    @click="addBand('highshelf')"
+                  >
+                    + HighShelf
+                  </UButton>
+                  <UButton
+                    size="sm"
+                    color="neutral"
+                    variant="soft"
+                    @click="addBand('lowpass')"
+                  >
+                    + LPF
+                  </UButton>
+                </div>
+              </div>
+
+              <div class="mt-4">
+                <canvas ref="canvasRef" class="w-full h-[300px] rounded-md border border-default/60" />
+              </div>
+            </template>
+          </UCard>
+
+          <div v-if="canal" class="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-6 gap-4">
+            <UCard
+              v-for="b in bands"
+              :key="b.id"
+              class="flex flex-col mb-0"
+              :ui="{ body: 'p-1 sm:p-4' }"
+            >
+              <div class="flex items-center justify-between px-1">
+                <div class="font-medium">
+                  Cell {{ b.cell }}
+                </div>
+                <div class="flex items-center gap-2">
+                  <UCheckbox
+                    :model-value="b.enabled"
+                    label="ON"
+                    @update:model-value="(v) => toggleBand(b, v === true)"
+                  />
+                  <UButton
+                    size="xs"
+                    color="error"
+                    variant="ghost"
+                    icon="i-lucide-trash-2"
+                    @click="bands.splice(bands.indexOf(b), 1)"
+                  />
+                </div>
+              </div>
+
+              <div class="mt-3 space-y-4">
+                <div class="m-0">
+                  <div class="text-sm text-dimmed mb-1">
+                    Type
+                  </div>
+                  <USelect
+                    v-model="b.type"
+                    :items="[
+                      { label: 'Peaking', value: 'peaking' },
+                      { label: 'Low shelf', value: 'lowshelf' },
+                      { label: 'High shelf', value: 'highshelf' },
+                      { label: 'HPF', value: 'highpass' },
+                      { label: 'LPF', value: 'lowpass' }
+                    ]"
+                  />
+                </div>
+
+                <div class="m-0">
+                  <div class="flex items-center justify-between">
+                    <div class="text-sm text-dimmed">
+                      Freq
+                    </div>
+                    <UBadge variant="subtle">
+                      {{ b.freq }} Hz
+                    </UBadge>
+                  </div>
+                  <input
+                    type="range"
+                    min="20"
+                    max="20000"
+                    step="1"
+                    class="w-full accent-current h-1.5 range-primary-0"
+                    :value="b.freq"
+                    @input="b.freq = ($event.target as HTMLInputElement).valueAsNumber"
+                  >
+                </div>
+
+                <div class="m-0">
+                  <div class="flex items-center justify-between">
+                    <div class="text-sm text-dimmed">
+                      Q / S
+                    </div>
+                    <UBadge variant="subtle">
+                      {{ b.q.toFixed(2) }}
+                    </UBadge>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.10"
+                    max="100"
+                    step="0.01"
+                    class="w-full accent-current h-1.5 range-primary-0"
+                    :value="b.q"
+                    @input="b.q = Number(($event.target as HTMLInputElement).value)"
+                  >
+                </div>
+
+                <div class="m-0">
+                  <div class="flex items-center justify-between">
+                    <div class="text-sm text-dimmed">
+                      Gain
+                    </div>
+                    <UBadge variant="subtle">
+                      {{ b.gainDb.toFixed(1) }} dB
+                    </UBadge>
+                  </div>
+                  <input
+                    type="range"
+                    min="-38"
+                    max="18"
+                    step="0.1"
+                    class="w-full accent-current h-1.5 range-primary-0"
+                    :disabled="b.type === 'highpass' || b.type === 'lowpass'"
+                    :value="b.gainDb"
+                    @input="b.gainDb = Number(($event.target as HTMLInputElement).value)"
+                  >
+                </div>
+              </div>
+            </UCard>
+          </div>
         </div>
       </div>
     </main>
+
+    <!-- Créer un profil -->
+    <UModal v-model:open="profilOpen" :title="`Créer un profil depuis ${nom}`">
+      <template #body>
+        <div class="space-y-3">
+          <div>
+            <div class="text-sm text-dimmed mb-1">
+              Nom du profil
+            </div>
+            <UInput v-model="profil.name" class="w-full" />
+          </div>
+          <div class="flex gap-3">
+            <div class="flex-1">
+              <div class="text-sm text-dimmed mb-1">
+                Layout
+              </div>
+              <USelect v-model="profil.config" :items="LAYOUTS" class="w-full" />
+            </div>
+            <div class="flex-1">
+              <div class="text-sm text-dimmed mb-1">
+                Fréquence
+              </div>
+              <USelect v-model="profil.rate" :items="RATES" class="w-full" />
+            </div>
+          </div>
+          <div>
+            <div class="text-sm text-dimmed mb-1">
+              Fichier de bandes
+            </div>
+            <UInput v-model="profil.path_eq" :placeholder="`${profil.name.trim() || 'profil'}.json`" class="w-full" />
+          </div>
+          <div class="text-xs text-dimmed">
+            Le preset impose gains, format DSP, mix gauche/droite et bandes ; les canaux qu'il ne nomme pas gardent les bandes par défaut.
+          </div>
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex justify-end gap-2 w-full">
+          <UButton color="neutral" variant="ghost" @click="profilOpen = false">
+            Annuler
+          </UButton>
+          <UButton :disabled="!profil.name.trim()" @click="creerProfil">
+            Créer
+          </UButton>
+        </div>
+      </template>
+    </UModal>
+
+    <!-- Enregistrer un profil comme preset -->
+    <UModal v-model:open="importOpen" title="Enregistrer un profil comme preset">
+      <template #body>
+        <div class="space-y-3">
+          <div>
+            <div class="text-sm text-dimmed mb-1">
+              Profil
+            </div>
+            <USelect
+              v-model="importId"
+              :items="profils.map(p => ({ label: p.name, value: p.id }))"
+              placeholder="Choisir un profil"
+              class="w-full"
+            />
+          </div>
+          <div>
+            <div class="text-sm text-dimmed mb-1">
+              Nom du preset
+            </div>
+            <UInput v-model="importNom" placeholder="salon_71" class="w-full" />
+            <div v-if="importNom && !NOM_OK.test(importNom)" class="text-xs text-error mt-1">
+              Lettres, chiffres, _ et -, 64 caractères au plus.
+            </div>
+          </div>
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex justify-end gap-2 w-full">
+          <UButton color="neutral" variant="ghost" @click="importOpen = false">
+            Annuler
+          </UButton>
+          <UButton :disabled="importId == null || !NOM_OK.test(importNom.trim())" @click="importerProfil">
+            Enregistrer
+          </UButton>
+        </div>
+      </template>
+    </UModal>
   </div>
 </template>
