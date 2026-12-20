@@ -1,8 +1,9 @@
 import {
   SNAP_MSG, SNAP_HEADER_BYTES, readHeader, buildHello, buildTime,
-  parseCodecHeader, parseWireChunk, rmsPerChannel, type SnapFormat
+  parseCodecHeader, parseWireChunk, rmsPerChannel, pcmToFloat, type SnapFormat
 } from '@/utils/snapProtocol'
 import { wsProxyUrl } from '@/utils/ws'
+import { refreshAccessToken } from '@/src/lib/https'
 
 /**
  * useSnapStream — niveaux audio par canal, lus sur le flux Snapcast.
@@ -27,6 +28,9 @@ import { wsProxyUrl } from '@/utils/ws'
 
 /** 1 trame sur N décodée en FLAC (chunk_ms=10 → ~20 rafraîchissements/s). */
 const FLAC_DECODE_EVERY = 5
+/** Connecté mais rien reçu depuis ce délai : le stream est sans doute à l'arrêt. */
+const SILENCE_MS = 4000
+const MSG_SILENCE = 'Aucun son reçu : le stream choisi est-il en lecture ?'
 
 export type SnapStreamStatus = 'idle' | 'connecting' | 'connected' | 'error' | 'disconnected'
 
@@ -70,10 +74,12 @@ export interface UseSnapStreamOptions {
   releaseDbPerSecond?: number
   /** Retarder l'affichage de `bufferMs` pour coller au son entendu (défaut : oui). */
   alignToPlayback?: boolean
+  /** Échantillons décodés, un tableau par canal, à l'heure du son entendu (visualisation). */
+  onSamples?: (channels: Float32Array[], sampleRate: number) => void
 }
 
 export function useSnapStream(opts: UseSnapStreamOptions) {
-  const { rpc, releaseDbPerSecond = 90, alignToPlayback = true } = opts
+  const { rpc, releaseDbPerSecond = 90, alignToPlayback = true, onSamples } = opts
 
   const status = ref<SnapStreamStatus>('idle')
   const error = ref<string | null>(null)
@@ -93,9 +99,14 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
   let lastAt = 0
   let msgId = 1
   let routed = false
+  /** Un seul refresh du jeton par connexion demandée : pas de boucle si la session est morte. */
+  let authRetried = false
+  let lastChunkAt = 0
+  let decodeFails = 0
 
-  /* Décodage FLAC : chaque WireChunk est un flux FLAC autonome, décodable tel
-     quel par decodeAudioData — vérifié sur ce serveur, ~1,6 ms par trame.
+  /* Décodage FLAC : chaque WireChunk porte des trames FLAC nues, préfixées de
+     l'en-tête du CodecHeader (fLaC + STREAMINFO) pour decodeAudioData — nues,
+     Chrome en devine certaines (stéréo) mais rejette le 7.1. ~1,6 ms par trame.
      Contrairement à WebCodecs, AudioContext ne requiert pas de contexte
      sécurisé : ça marche aussi depuis un téléphone en HTTP simple. Rien n'est
      joué, le contexte reste suspendu et aucun nœud n'est connecté. */
@@ -110,18 +121,23 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
   const bufferMs = ref(0)
   const pending = new Set<ReturnType<typeof setTimeout>>()
 
-  /** Publie les niveaux à l'instant où le son sera réellement joué. */
-  function publish(next: number[]) {
+  /** Exécute `fn` à l'instant où le son sera réellement joué. */
+  function atPlayback(fn: () => void) {
     const delay = alignToPlayback ? bufferMs.value : 0
     if (delay <= 0) {
-      applyBallistics(next)
+      fn()
       return
     }
     const t = setTimeout(() => {
       pending.delete(t)
-      applyBallistics(next)
+      fn()
     }, delay)
     pending.add(t)
+  }
+
+  /** Publie les niveaux à l'instant où le son sera réellement joué. */
+  function publish(next: number[]) {
+    atPlayback(() => applyBallistics(next))
   }
 
   /**
@@ -190,6 +206,7 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
           error.value = null
         } else if (f.codec === 'flac') {
           decoder = null
+          decodeFails = 0
           audioCtx ??= new AudioContext()
           error.value = null
         } else {
@@ -205,10 +222,17 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
 
       case SNAP_MSG.WireChunk: {
         const chunk = parseWireChunk(body)
+        lastChunkAt = Date.now()
+        if (error.value === MSG_SILENCE) error.value = null
 
         if (decoder) {
           const pcm = decoder.decode(chunk)
           if (pcm) publish(rmsPerChannel(pcm, decoder.channels))
+          if (pcm && onSamples) {
+            const ch = pcmToFloat(pcm, decoder.channels)
+            const rate = format.value?.sampleRate ?? 48000
+            atPlayback(() => onSamples(ch, rate))
+          }
           break
         }
 
@@ -218,9 +242,22 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
         if (!audioCtx || decoding) break
         if (++seen % FLAC_DECODE_EVERY !== 0) break
         decoding = true
-        audioCtx.decodeAudioData(chunk.slice().buffer)
-          .then(buf => publish(rmsFromBuffer(buf)))
-          .catch(() => { /* trame tronquée : on attend la suivante */ })
+        const head = format.value?.header ?? new Uint8Array(0)
+        const file = new Uint8Array(head.length + chunk.length)
+        file.set(head)
+        file.set(chunk, head.length)
+        audioCtx.decodeAudioData(file.buffer)
+          .then((buf) => {
+            decodeFails = 0
+            publish(rmsFromBuffer(buf))
+            if (!onSamples) return
+            const ch = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c))
+            atPlayback(() => onSamples(ch, buf.sampleRate))
+          })
+          .catch(() => {
+            // une trame tronquée passe ; une série d'échecs veut dire que ce navigateur ne lit pas ce flux
+            if (++decodeFails === 5) error.value = 'Trames FLAC illisibles par ce navigateur'
+          })
           .finally(() => { decoding = false })
         break
       }
@@ -243,13 +280,40 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
     }
   }
 
-  function connect() {
+  /**
+   * Jeton expiré : refresh partagé avec axios (pose le cookie TOKEN), puis
+   * nouvelle connexion — le jeton voyage dans l'URL. L'ancienne socket est
+   * détachée avant d'être fermée : son onclose couperait les minuteries de la neuve.
+   */
+  async function reauth() {
+    if (authRetried) return
+    authRetried = true
+    const token = await refreshAccessToken()
+    if (status.value === 'idle') return // « Arrêter » pendant le refresh
+    if (!token) {
+      error.value = 'Session expirée : reconnecte-toi à HomeCine'
+      return
+    }
+    if (ws) {
+      ws.onclose = null
+      ws.onmessage = null
+      ws.onerror = null
+      ws.close()
+      ws = null
+    }
+    stopTimers()
+    connect(true)
+  }
+
+  /** `retry` : reconnexion après refresh du jeton (sinon, une demande de l'utilisateur). */
+  function connect(retry = false) {
     if (!import.meta.client) return
     if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return
 
     status.value = 'connecting'
     error.value = null
     routed = false
+    if (!retry) authRetried = false
 
     // URL reconstruite à chaque connexion : le token voyage en query et doit
     // être frais (cf. utils/ws.ts).
@@ -269,7 +333,12 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
       status.value = 'connected'
       // snapserver n'envoie rien tant qu'il n'a pas été salué.
       ws?.send(buildHello(clientId))
-      timeTimer = setInterval(() => ws?.send(buildTime(msgId++)), 1000)
+      lastChunkAt = Date.now()
+      timeTimer = setInterval(() => {
+        ws?.send(buildTime(msgId++))
+        // connecté mais muet : on le dit plutôt que de laisser l'écran noir
+        if (Date.now() - lastChunkAt > SILENCE_MS && !error.value) error.value = MSG_SILENCE
+      }, 1000)
     }
 
     ws.onmessage = (e: MessageEvent) => {
@@ -284,6 +353,8 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
           if (msg.method === 'SnapLive.AuthError') {
             status.value = 'error'
             error.value = `Authentification refusée par /snaplive (${msg.reason ?? 'token'})`
+            // jeton refusé (expiré, révoqué…) : un refresh, puis une nouvelle tentative
+            if (msg.reason !== 'unavailable') void reauth()
             // unavailable : la base n'a pas pu vérifier le jeton, la session n'y est pour rien → réessayer
             if (msg.reason === 'unavailable') {
               error.value = 'Base indisponible côté serveur : nouvel essai dans 5 s'

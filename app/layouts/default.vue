@@ -38,7 +38,8 @@ const links = computed<NavigationMenuItem[][]>(() => {
       children: [
         { label: 'General', to: '/eq', exact: true, onSelect: () => { open.value = false } },
         { label: 'Config', to: '/eqconfig', onSelect: () => { open.value = false } },
-        { label: 'Presset', to: '/eq/presset', onSelect: () => { open.value = false } }
+        { label: 'Presset', to: '/eq/presset', onSelect: () => { open.value = false } },
+        { label: 'Visualisation', to: '/eq/view', onSelect: () => { open.value = false } }
       ]
     },
     { label: 'Lecteur', icon: 'simple-icons:gocd', to: '/lecteurs', onSelect: () => { open.value = false } },

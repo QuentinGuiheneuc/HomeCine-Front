@@ -166,6 +166,17 @@ export function parseWireChunk(payload: DataView): Uint8Array {
   return new Uint8Array(payload.buffer, payload.byteOffset + 12, size)
 }
 
+/** PCM 16 bits entrelacé → un Float32Array (-1..1) par canal. */
+export function pcmToFloat(pcm: Uint8Array, channels: number): Float32Array[] {
+  const samples = new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 2))
+  const frames = channels > 0 ? Math.floor(samples.length / channels) : 0
+  const out = Array.from({ length: Math.max(0, channels) }, () => new Float32Array(frames))
+  for (let f = 0; f < frames; f++) {
+    for (let c = 0; c < channels; c++) out[c]![f] = samples[f * channels + c]! / 32768
+  }
+  return out
+}
+
 /**
  * RMS par canal, en dBFS, sur du PCM 16 bits entrelacé.
  *
