@@ -39,6 +39,7 @@ const links = computed<NavigationMenuItem[][]>(() => {
         { label: 'General', to: '/eq', exact: true, onSelect: () => { open.value = false } },
         { label: 'Config', to: '/eqconfig', onSelect: () => { open.value = false } },
         { label: 'Presset', to: '/eq/presset', onSelect: () => { open.value = false } },
+        { label: 'Canaux & layouts', to: '/eq/chanels', onSelect: () => { open.value = false } },
         { label: 'Visualisation', to: '/eq/view', onSelect: () => { open.value = false } }
       ]
     },

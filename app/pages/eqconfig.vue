@@ -7,10 +7,13 @@ import {
   deleteEqPreset,
   type EqPreset
 } from '@/src/api/eq'
-import { AUDIO_LAYOUTS, LAYOUT_ITEMS } from '@/utils/audioLayouts'
 import ChannelSongGrid from '@/components/eq/ChannelSongGrid.vue'
 
 const toast = useToast()
+
+/* Layouts et canaux perso du serveur (data/eq/chanels) : plus de table en dur */
+const { layouts, canauxPerso, charger: chargerLayouts } = useEqChanels()
+const LAYOUT_ITEMS = computed(() => Object.keys(layouts.value).map(k => ({ label: k, value: k })))
 
 const presets = ref<EqPreset[]>([])
 const loading = ref(true)
@@ -39,28 +42,16 @@ const form = ref({
   rate: 48000,
   path_eq: '',
   inputConfig: '7.1',
-  outputOrder: [...(AUDIO_LAYOUTS['7.1']?.order ?? [])],
+  outputOrder: [...(layouts.value['7.1']?.order ?? [])],
   channel_song: {} as Record<string, { left: number, right: number }>
 })
 
-const inputLayout = computed(() => AUDIO_LAYOUTS[form.value.inputConfig] ?? null)
-
-const CHUNK_SIZE = 12
-
-const channelChunks = computed(() => {
-  const order = inputLayout.value?.order ?? []
-  if (order.length <= CHUNK_SIZE) return [{ start: 0, channels: order }]
-  const chunks = []
-  for (let i = 0; i < order.length; i += CHUNK_SIZE) {
-    chunks.push({ start: i, channels: order.slice(i, i + CHUNK_SIZE) })
-  }
-  return chunks
-})
+const inputLayout = computed(() => layouts.value[form.value.inputConfig] ?? null)
 
 watch(() => form.value.inputConfig, (key) => {
-  const layout = AUDIO_LAYOUTS[key]
+  const layout = layouts.value[key]
   // garde le mapping posé par openEdit s'il va avec ce layout
-  if (layout && !estPermutation(form.value.outputOrder, layout.order)) form.value.outputOrder = [...layout.order]
+  if (layout && !mapValide(form.value.outputOrder, layout.order)) form.value.outputOrder = [...layout.order]
 })
 
 async function fetchPresets() {
@@ -68,6 +59,7 @@ async function fetchPresets() {
     loading.value = true
     errorMsg.value = null
     presets.value = await getEqPresets()
+    void chargerLayouts(presets.value)
   } catch {
     errorMsg.value = 'Impossible de charger les presets EQ.'
     toast.add({ title: 'Erreur', description: errorMsg.value, color: 'error' })
@@ -92,17 +84,16 @@ function effectiveOrder(p: EqPreset): string[] {
 function getChannelsCount(p: EqPreset) {
   return effectiveOrder(p).length || 'n/a'
 }
-/** channel_map valable : les canaux du layout, chacun une fois (sinon 400) */
-function estPermutation(m: unknown, order: string[]): m is string[] {
-  return Array.isArray(m) && m.length === order.length && order.every(c => m.includes(c))
-}
-/** Choisir un canal déjà placé échange les deux positions : pas de doublon */
-function placer(i: number, ch: string) {
-  const o = [...form.value.outputOrder]
-  const k = o.indexOf(ch)
-  if (k >= 0) o[k] = o[i] ?? ch
-  o[i] = ch
-  form.value.outputOrder = o
+/** channel_map valable : autant de voies que le layout, chacune un canal connu (d'un layout, perso ou du mix),
+ *  chaque nom une fois à la casse près (sinon 400) */
+function mapValide(m: unknown, order: readonly string[]): m is string[] {
+  const ok = new Set([
+    ...Object.values(layouts.value).flatMap(l => l.order),
+    ...Object.keys(form.value.channel_song),
+    ...canauxPerso.value
+  ])
+  return Array.isArray(m) && m.length === order.length && m.every(c => ok.has(c))
+    && new Set(m.map(c => String(c).toUpperCase())).size === m.length
 }
 function getPathEq(p: EqPreset) {
   return normalizeConfig(p).path_eq ?? 'n/a'
@@ -128,7 +119,7 @@ function resetForm() {
     rate: 48000,
     path_eq: '',
     inputConfig: '7.1',
-    outputOrder: [...(AUDIO_LAYOUTS['7.1']?.order ?? [])],
+    outputOrder: [...(layouts.value['7.1']?.order ?? [])],
     channel_song: {}
   }
 }
@@ -148,9 +139,9 @@ function openEdit(p: EqPreset) {
   form.value.rate = Number(cfg.rate ?? 48000)
   form.value.path_eq = String(cfg.path_eq ?? '')
   form.value.inputConfig = String(cfg.config ?? '7.1')
-  const layoutOrder = AUDIO_LAYOUTS[form.value.inputConfig]?.order ?? []
+  const layoutOrder = layouts.value[form.value.inputConfig]?.order ?? []
   // un channel_map d'un autre layout n'est plus valable : on repart de l'ordre du layout
-  form.value.outputOrder = [...(estPermutation(cfg.channel_map, layoutOrder) ? cfg.channel_map : layoutOrder)]
+  form.value.outputOrder = [...(mapValide(cfg.channel_map, layoutOrder) ? cfg.channel_map : layoutOrder)]
   showForm.value = true
 }
 
@@ -216,7 +207,7 @@ onMounted(fetchPresets)
       >
         <template #left>
           <UPageCard
-            title="EQ Presets"
+            title="EQ Config"
             description="Gestion des presets d'égalisation."
             variant="naked"
             orientation="horizontal"
@@ -298,7 +289,12 @@ onMounted(fetchPresets)
         </div>
       </div>
 
-      <ChannelSongGrid v-model="form.channel_song" :labels="inputLayout?.order ?? []" />
+      <ChannelSongGrid
+        v-model="form.channel_song"
+        v-model:ordre="form.outputOrder"
+        :entree="inputLayout?.order"
+        :labels="[...(inputLayout?.order ?? []), ...canauxPerso]"
+      />
 
       <template #footer>
         <div class="flex items-center justify-end gap-2">
@@ -307,87 +303,6 @@ onMounted(fetchPresets)
         </div>
       </template>
     </UCard>
-
-    <!-- Tableau Input / Output (hors UCard pour éviter l'overflow:hidden du card) -->
-    <div v-if="showForm && inputLayout" class="space-y-3">
-      <div>
-        <div class="text-sm font-medium px-1">Mapping des canaux</div>
-        <p class="text-xs text-dimmed px-1 mt-0.5">
-          La ligne <strong>Input</strong> reflète le layout sélectionné (lecture seule).
-          La ligne <strong>Output</strong> choisit le canal envoyé sur chaque voie de sortie ; choisir un canal déjà placé échange les deux positions.
-          Les bandes restent attachées à leur canal. S'applique au prochain démarrage du lecteur.
-          <span v-if="channelChunks.length > 1" class="text-primary">
-            · Tableau découpé en {{ channelChunks.length }} blocs de {{ CHUNK_SIZE }} canaux max.
-          </span>
-        </p>
-      </div>
-
-      <div
-        v-for="chunk in channelChunks"
-        :key="chunk.start"
-        class="overflow-x-auto rounded-lg border border-default"
-      >
-        <table class="w-full text-sm border-collapse" style="min-width: max-content;">
-          <thead>
-            <tr class="bg-muted/40">
-              <th class="px-3 py-2 text-left font-medium text-dimmed border-b border-r border-default w-24 sticky left-0 bg-muted/60 z-10">
-                Rôle
-              </th>
-              <th
-                v-for="(_, j) in chunk.channels"
-                :key="j"
-                class="px-3 py-2 text-center font-mono text-xs text-dimmed border-b border-default"
-                style="min-width: 80px;"
-              >
-                Ch {{ chunk.start + j }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <!-- Input (read-only) -->
-            <tr class="border-b border-default bg-muted/10">
-              <td class="px-3 py-2 border-r border-default sticky left-0 bg-muted/30 z-10">
-                <div class="flex items-center gap-1.5 whitespace-nowrap">
-                  <UIcon name="i-lucide-arrow-right-to-line" class="size-3.5 text-dimmed shrink-0" />
-                  <span class="text-xs font-medium text-dimmed">Input</span>
-                </div>
-              </td>
-              <td
-                v-for="(ch, j) in chunk.channels"
-                :key="j"
-                class="px-3 py-2 text-center"
-              >
-                <UBadge variant="subtle" color="neutral" class="font-mono text-xs">{{ ch }}</UBadge>
-              </td>
-            </tr>
-
-            <!-- Output (éditable) -->
-            <tr>
-              <td class="px-3 py-2 border-r border-default sticky left-0 bg-background z-10">
-                <div class="flex items-center gap-1.5 whitespace-nowrap">
-                  <UIcon name="i-lucide-arrow-right-from-line" class="size-3.5 text-primary shrink-0" />
-                  <span class="text-xs font-medium text-primary">Output</span>
-                </div>
-              </td>
-              <td
-                v-for="(_, j) in chunk.channels"
-                :key="j"
-                class="px-1.5 py-1.5 text-center"
-              >
-                <USelect
-                  :model-value="form.outputOrder[chunk.start + j]"
-                  :items="inputLayout.order"
-                  size="xs"
-                  class="font-mono"
-                  style="min-width: 72px;"
-                  @update:model-value="(ch) => placer(chunk.start + j, String(ch))"
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
 
     <!-- Liste des presets -->
     <div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
@@ -404,6 +319,9 @@ onMounted(fetchPresets)
               <UBadge variant="subtle" class="text-[10px] font-mono shrink-0">{{ getInputConfig(p) }}</UBadge>
             </div>
             <div class="text-xs text-dimmed truncate">{{ p.description || 'Aucune description' }}</div>
+            <div v-if="p.error" class="text-xs text-error">
+              {{ p.error }}
+            </div>
           </div>
 
           <div class="flex flex-col items-end gap-1 shrink-0 text-[10px]">

@@ -24,7 +24,9 @@ type EqPayload = {
 
 type ApiPreset = {
   name: string
-  eq: EqPayload
+  /* null quand le profil ne se charge pas (ex. layout supprimé) : `error` dit pourquoi */
+  eq: EqPayload | null
+  error?: string
   rate: number
 }
 
@@ -54,7 +56,7 @@ async function fetchEq() {
     presetsOriginal.value = JSON.parse(JSON.stringify(presetsData.value))
 
     if (presetsData.value.length && !selectedPresetName.value) {
-      selectedPresetName.value = presetsData.value[0].name
+      selectedPresetName.value = (presetsData.value.find(p => p.eq) ?? presetsData.value[0]).name
     }
   } catch (e: any) {
     const isTimeout = e?.code === 'ECONNABORTED' || e?.message?.includes('timeout')
@@ -66,7 +68,7 @@ async function fetchEq() {
 
 async function postEqPreset() {
   const p = selectedPreset.value
-  if (!p) return
+  if (!p?.eq) return
 
   /* configLayouts entier : le fichier de bandes garde la copie des réglages
      (gains, channel_song…) ; la config du profil fait foi, d'où la fusion */
@@ -91,7 +93,7 @@ async function postEqPreset() {
 onMounted(fetchEq)
 
 const presets = computed(() => presetsData.value || [])
-const presetItems = computed(() => presets.value.map(p => ({ label: p.name, value: p.name })))
+const presetItems = computed(() => presets.value.map(p => ({ label: p.eq ? p.name : `${p.name} (illisible)`, value: p.name, disabled: !p.eq })))
 
 const selectedPreset = computed(() => {
   return presets.value.find(p => p.name === selectedPresetName.value) || presets.value[0]
@@ -128,7 +130,8 @@ const channelItems = computed(() => {
 
   const keys = Object.keys(p.eq?.eqListe || {})
   const order = Array.isArray(def.order) ? def.order : []
-  const final = order.length ? order.filter(ch => keys.includes(ch)) : keys
+  // canaux perso (hors layout) à la suite : ils ont leurs bandes aussi
+  const final = order.length ? [...order.filter(ch => keys.includes(ch)), ...keys.filter(ch => !order.includes(ch))] : keys
   return final.map(ch => ({ label: ch, value: ch }))
 })
 
@@ -162,8 +165,8 @@ const channelBands = computed(() => {
 
 watch(bands, () => {
   const p = selectedPreset.value
-  if (!p) return
-  const channelId = p.eq?.eqListe?.[selectedChannel.value]?.[0]?.["@channel"]
+  if (!p?.eq) return
+  const channelId = p.eq.eqListe?.[selectedChannel.value]?.[0]?.["@channel"]
   if (!p.eq.eqListe) p.eq.eqListe = {}
   p.eq.eqListe[selectedChannel.value] = bandsToApiCells(bands.value, channelId)
 }, { deep: true })

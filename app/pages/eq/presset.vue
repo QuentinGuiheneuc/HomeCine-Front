@@ -12,7 +12,6 @@ import {
   type ApiCell,
   type UiBand
 } from '~/utils/eqTools'
-import { CHANNEL_LAYOUTS } from '~/utils/channelLayouts'
 import ChannelSongGrid from '@/components/eq/ChannelSongGrid.vue'
 import {
   getEqTemplates, getEqTemplate, saveEqTemplate, deleteEqTemplate, createEqFromTemplate, getEqPresets,
@@ -21,11 +20,17 @@ import {
 
 const toast = useToast()
 
-/* Labels acceptés par le serveur (ceux des layouts) — ambisonie exclue */
-const LABELS = [...new Set(Object.entries(CHANNEL_LAYOUTS)
-  .filter(([k]) => !k.startsWith('ambisonics'))
-  .flatMap(([, l]) => [...l.order] as string[]))]
-const LAYOUTS = Object.keys(CHANNEL_LAYOUTS)
+/* Layouts et canaux du serveur (data/eq/chanels) : ils s'ajoutent et se suppriment */
+const { layouts, canauxPerso, charger: chargerLayouts } = useEqChanels()
+onMounted(() => chargerLayouts())
+/* Labels acceptés par le serveur : canaux des layouts (ambisonie exclue) et canaux perso */
+const LABELS = computed(() => [...new Set([
+  ...Object.entries(layouts.value)
+    .filter(([k]) => !k.startsWith('ambisonics'))
+    .flatMap(([, l]) => [...l.order]),
+  ...canauxPerso.value
+])])
+const LAYOUTS = computed(() => Object.keys(layouts.value))
 const RATES = [44100, 48000, 88200, 96000, 192000]
 const NOM_OK = /^[\w-]{1,64}$/
 
@@ -112,7 +117,9 @@ async function supprimer(name: string) {
 const canaux = computed(() => Object.keys(tpl.value?.channels ?? {}))
 const canal = ref('')
 const ajoutCanal = ref<string>()
-const canauxLibres = computed(() => LABELS.filter(l => !canaux.value.includes(l)))
+// un canal perso né dans le channel_song du preset peut aussi recevoir des bandes
+const canauxLibres = computed(() => [...new Set([...LABELS.value, ...Object.keys(tpl.value?.channel_song ?? {})])]
+  .filter(l => !canaux.value.includes(l)))
 
 watch(canaux, (c) => {
   if (!c.includes(canal.value)) canal.value = c[0] ?? ''
@@ -196,7 +203,7 @@ type ProfilEq = {
   name: string
   description?: string
   config?: EqTemplate
-  eq?: { eqListe?: Record<string, EqTemplateBand[]>, configLayouts?: EqTemplate }
+  eq?: { eqListe?: Record<string, EqTemplateBand[]>, configLayouts?: EqTemplate } | null
 }
 const importOpen = ref(false)
 const profils = ref<ProfilEq[]>([])
@@ -814,7 +821,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
             </div>
             <USelect
               v-model="importId"
-              :items="profils.map(p => ({ label: p.name, value: p.id }))"
+              :items="profils.map(p => ({ label: p.eq ? p.name : `${p.name} (illisible)`, value: p.id, disabled: !p.eq }))"
               placeholder="Choisir un profil"
               class="w-full"
             />
