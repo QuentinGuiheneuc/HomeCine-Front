@@ -13,6 +13,8 @@ import { typeItems } from '@/types/lecteur'
 import { getEqPresets, type EqPreset } from '~/src/api/eq'
 import TokenUserSelect from '@/components/lecteur/TokenUserSelect.vue'
 import FifoSelect from '@/components/lecteur/FifoSelect.vue'
+import { layoutItems, layoutChannels, layoutFor } from '@/utils/channelLayouts'
+import type { Fifo } from '@/src/api/fifo'
 
 const toast = useToast()
 const route = useRoute()
@@ -31,13 +33,6 @@ const streamTypeItems = [
   { label: 'StreamOutFifo', value: 'StreamOutFifo' }
 ]
 
-const audioConfigItems = [
-  { label: '2.0', value: '2.0' },
-  { label: '4.2', value: '4.2' },
-  { label: '5.1', value: '5.1' },
-  { label: '7.1', value: '7.1' }
-]
-
 const cfg = ref<any>({
   name: '',
   backend: 'pipe',
@@ -51,6 +46,20 @@ const cfg = ref<any>({
   localStream: defaultLocalStream(),
   StreamOutFifo: defaultStreamOutFifo()
 })
+
+/* Le layout de sortie fixe l'ordre des canaux ; il doit compter les canaux du FIFO.
+   Les layouts sont ceux du serveur (chargés avec les presets EQ). */
+const { layouts, charger: chargerLayouts } = useEqChanels()
+const audioConfigItems = computed(() => layoutItems(cfg.value.StreamOutFifo?.channels, layouts.value))
+const layoutMismatch = computed(() => {
+  const o = cfg.value.StreamOutFifo
+  const n = layoutChannels(o?.config, layouts.value)
+  return n && o?.channels && n !== o.channels ? n : null
+})
+function onFifo(f: Fifo) {
+  Object.assign(cfg.value.StreamOutFifo, { channels: f.channels, rate: f.rate, bits: f.bits })
+  cfg.value.StreamOutFifo.config = layoutFor(f.channels, cfg.value.StreamOutFifo.config, layouts.value)
+}
 
 function ensureSubConfigs() {
   if (!cfg.value.localStream) cfg.value.localStream = defaultLocalStream()
@@ -90,15 +99,7 @@ function toggleEqPreset(id: number) {
           path_eq: p.config.path_eq,
           order:   p.config.order
         }
-        if (p.eq?.config?.channels != null) {
-          cfg.value.StreamOutFifo.channels = p.eq.config.channels
-        }
-        if (p.config.config) {
-          cfg.value.StreamOutFifo.config = p.config.config
-        }
-        if (p.config.rate) {
-          cfg.value.StreamOutFifo.rate = p.config.rate
-        }
+        // la sortie (format du FIFO, layout) ne suit plus le profil : il ne fait que poser ses bandes
       }
     })
   }
@@ -146,6 +147,7 @@ async function fetchEqPresets() {
   try {
     eqPresetsLoad.value = true
     eqPresets.value = await getEqPresets()
+    void chargerLayouts(eqPresets.value)
 
     // Synchronise le toggle et la config avancée depuis le lecteur chargé
     const eq = lecteur.value?.conf_eq
@@ -389,6 +391,7 @@ onMounted(async () => {
             <FifoSelect
               v-model="cfg.StreamOutFifo['path-audio']"
               v-model:fifo-id="cfg.StreamOutFifo.fifo_id"
+              @select="onFifo"
             />
             <p class="text-[11px] text-dimmed mt-1">
               Débit, profondeur et canaux appartiennent au FIFO — modifiables dans Réglages → FIFO.
@@ -424,9 +427,11 @@ onMounted(async () => {
           </div>
 
           <div>
-            <label class="text-sm text-dimmed">Config</label>
-            <input v-if="confEqEnabled" :value="cfg.StreamOutFifo.config" readonly class="min-w-[160px] w-full flex items-center h-8 px-3 rounded-md border border-accented bg-elevated text-sm font-mono" />
-            <USelect v-else v-model="cfg.StreamOutFifo.config" :items="audioConfigItems" class="min-w-[160px] w-full flex items-center h-8 px-3 rounded-md border border-accented bg-elevated text-sm font-mono" />
+            <label class="text-sm text-dimmed">Layout de sortie</label>
+            <USelect v-model="cfg.StreamOutFifo.config" :items="audioConfigItems" class="min-w-[160px] w-full flex items-center h-8 px-3 rounded-md border border-accented bg-elevated text-sm font-mono" />
+            <p v-if="layoutMismatch" class="text-[11px] text-warning mt-1">
+              {{ cfg.StreamOutFifo.config }} = {{ layoutMismatch }} canaux, le FIFO en a {{ cfg.StreamOutFifo.channels }} : le son sortirait à la mauvaise vitesse.
+            </p>
           </div>
         </div>
       </UPageCard>
@@ -477,6 +482,9 @@ onMounted(async () => {
                   {{ preset.eq.config.channels }} ch
                 </UBadge>
               </div>
+              <p v-if="preset.error" class="text-[11px] text-error truncate mt-1" :title="preset.error">
+                {{ preset.error }}
+              </p>
             </div>
           </button>
         </div>
@@ -491,11 +499,11 @@ onMounted(async () => {
           <h4 class="md:col-span-2 text-sm font-medium text-dimmed">Configuration avancée</h4>
 
           <div>
-            <label class="text-sm text-dimmed">Sample rate: {{ confEq.rate }}</label>
+            <label class="text-sm text-dimmed">Fréquence du profil : {{ confEq.rate }} Hz (la sortie suit le FIFO)</label>
           </div>
 
           <div>
-            <label class="text-sm text-dimmed">Configuration: {{ confEq.config }}</label>
+            <label class="text-sm text-dimmed">Layout du profil : {{ confEq.config }}</label>
           </div>
 
           <div class="md:col-span-2">

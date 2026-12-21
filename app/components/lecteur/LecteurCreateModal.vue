@@ -105,10 +105,7 @@ function toggleEqPreset(id: number) {
   } else {
     selectedEqPresetId.value = id
     confEqEnabled.value = true
-    const preset = eqPresets.value.find(p => p.id === id)
-    if (preset?.eq?.config?.channels != null && cfg.value.StreamOutFifo) cfg.value.StreamOutFifo.channels = preset.eq.config.channels
-    if (preset?.config?.config && cfg.value.StreamOutFifo) cfg.value.StreamOutFifo.config = preset.config.config
-    if (preset?.config?.rate && cfg.value.StreamOutFifo) cfg.value.StreamOutFifo.rate = preset.config.rate
+    // la sortie (format du FIFO, layout) ne suit plus le profil : il ne fait que poser ses bandes
   }
 }
 
@@ -239,6 +236,9 @@ async function onCreate() {
                 <div class="flex-1 min-w-0">
                   <p class="text-sm font-medium truncate">{{ preset.name }}</p>
                   <p class="text-xs text-dimmed truncate mt-0.5">{{ preset.description || `Preset #${preset.id}` }}</p>
+                  <p v-if="preset.error" class="text-[11px] text-error truncate mt-0.5" :title="preset.error">
+                    {{ preset.error }}
+                  </p>
                 </div>
               </button>
             </div>

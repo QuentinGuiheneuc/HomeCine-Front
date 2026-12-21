@@ -48,3 +48,24 @@ export const CHANNEL_LAYOUTS = {
 } as const
 
 export type LayoutKey = keyof typeof CHANNEL_LAYOUTS
+
+/* `layouts` : ceux du serveur (useEqChanels), la table ci-dessus en repli. */
+type Layouts = Record<string, { channels: number }>
+
+/** Layouts proposés pour une sortie de `channels` canaux (tous si inconnu). */
+export function layoutItems(channels?: number | null, layouts: Layouts = CHANNEL_LAYOUTS) {
+  return Object.entries(layouts)
+    .filter(([, l]) => !channels || l.channels === channels)
+    .map(([k, l]) => ({ label: `${k} · ${l.channels} ch`, value: k }))
+}
+
+/** Nombre de canaux d'un layout (undefined s'il est inconnu). */
+export function layoutChannels(config?: string | null, layouts: Layouts = CHANNEL_LAYOUTS): number | undefined {
+  return config ? layouts[config]?.channels : undefined
+}
+
+/** `config` s'il compte `channels` canaux, sinon le premier layout qui les a (règle du serveur). */
+export function layoutFor(channels?: number | null, config?: string | null, layouts: Layouts = CHANNEL_LAYOUTS) {
+  if (!channels || layoutChannels(config, layouts) === channels) return config
+  return layoutItems(channels, layouts)[0]?.value ?? config
+}

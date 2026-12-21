@@ -70,13 +70,12 @@ function getInitialVolume(l: Lecteur): number | 'n/a' {
   const n = Number(v)
   return Number.isFinite(n) ? n : 'n/a'
 }
+/* La sortie du lecteur fait foi (layout, canaux du FIFO) ; le profil EQ n'est qu'un repli. */
 function getAudioConfig(l: Lecteur) {
-  return l.conf_eq?.config || (l.config as any)?.StreamOutFifo?.config || 'n/a'
+  return (l.config as any)?.StreamOutFifo?.config || l.conf_eq?.config || 'n/a'
 }
 function getChannels(l: Lecteur) {
-  const eqOrderLen = l.conf_eq?.order?.length
-  if (eqOrderLen) return eqOrderLen
-  return (l.config as any)?.StreamOutFifo?.channels ?? 'n/a'
+  return (l.config as any)?.StreamOutFifo?.channels ?? (l.conf_eq?.order?.length || 'n/a')
 }
 function isRunning(l: Lecteur) {
   return !!l.isStart?.alive

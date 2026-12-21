@@ -11,9 +11,11 @@ import { getFifos, type Fifo } from '@/src/api/fifo'
  *  - `fifoId` = l'ID, seul champ que le serveur retient pour `StreamOutFifo`
  *    (POST/PUT /lecteur ignorent les champs résolus qu'on lui renverrait).
  * Choisir un FIFO renseigne les deux : l'appelant lit celui qui le concerne.
+ * `select` rend le FIFO choisi, pour qui doit suivre son format (canaux…).
  */
 const model = defineModel<string>({ default: '' })
 const fifoId = defineModel<number | null>('fifoId', { default: null })
+const emit = defineEmits<{ select: [fifo: Fifo] }>()
 
 const fifos   = ref<Fifo[]>([])
 const loading = ref(false)
@@ -41,6 +43,7 @@ watch(current, (f) => {
 function choose(f: Fifo) {
   model.value = f.path
   fifoId.value = f.id
+  emit('select', f)
   open.value = false
 }
 function clear() {
