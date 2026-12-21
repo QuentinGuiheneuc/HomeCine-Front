@@ -171,13 +171,28 @@ function arcEnCiel(g: CanvasGradient, alpha: number) {
   return g
 }
 
-/** Noms des canaux en haut à gauche, chacun dans sa teinte (écran combiné). */
-function legende({ ctx }: Ecran, chans: number[]) {
+/** Nom lisible par-dessus le dessin : fond sombre sous le texte, hors du mode additif. */
+function etiquette(ctx: CanvasRenderingContext2D, texte: string, x: number, y: number, hue: number) {
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'
+  ctx.fillRect(x - 3, y - 10, ctx.measureText(texte).width + 6, 13)
+  ctx.fillStyle = `hsl(${hue}, 95%, 65%)`
+  ctx.fillText(texte, x, y)
+  ctx.globalCompositeOperation = 'lighter'
+}
+
+/** Noms des canaux en haut à gauche, chacun dans sa teinte (écran combiné) ; à la ligne au bord droit. */
+function legende({ ctx, W }: Ecran, chans: number[]) {
   let x = 8
+  let y = 16
   chans.forEach((c, i) => {
-    ctx.fillStyle = `hsla(${teinteCanal(i, chans.length)}, 95%, 65%, 0.9)`
-    ctx.fillText(nomCanal(c), x, 16)
-    x += ctx.measureText(nomCanal(c)).width + 10
+    const w = ctx.measureText(nomCanal(c)).width
+    if (x > 8 && x + w > W - 8) {
+      x = 8
+      y += 15
+    }
+    etiquette(ctx, nomCanal(c), x, y, teinteCanal(i, chans.length))
+    x += w + 10
   })
 }
 
@@ -240,9 +255,13 @@ function styleRelief({ ctx, W, H }: Ecran, chans: number[], t: number) {
     const z0 = (i / (n - 1)) * 0.75
     const hue = teinteCanal(i, n)
     relief(ctx, W, H, histo[c]!, c, t, z0, z0 + 0.25, () => hue)
-    ctx.fillStyle = `hsla(${hue}, 95%, 65%, 0.9)`
-    ctx.fillText(nomCanal(c), 8, py(H, 0, z0) - 4)
   }
+  // noms après les couches, sinon celles de devant les recouvrent ; en quinconce
+  // quand les couches sont plus serrées qu'une étiquette (13 px) : 24 canaux
+  const ecart = py(H, 0, 0) - py(H, 0, 0.75 / (n - 1))
+  const cols = Math.ceil(13 / ecart)
+  const larg = Math.max(...chans.map(c => ctx.measureText(nomCanal(c)).width)) + 10
+  chans.forEach((c, i) => etiquette(ctx, nomCanal(c), 8 + (i % cols) * larg, py(H, 0, (i / (n - 1)) * 0.75) - 4, teinteCanal(i, n)))
 }
 
 /** Barres : le spectre courant, une barre par bande ; les canaux se superposent en combiné. */
@@ -281,10 +300,7 @@ function styleOnde({ ctx, W, H }: Ecran, chans: number[]) {
     ctx.moveTo(0, mid - x[0]! * amp)
     for (let k = 4; k < x.length; k += 4) ctx.lineTo((k / (x.length - 1)) * W, mid - x[k]! * amp)
     ctx.stroke()
-    if (n > 1) {
-      ctx.fillStyle = `hsla(${teinteCanal(i, n)}, 95%, 65%, 0.9)`
-      ctx.fillText(nomCanal(c), 8, (H * i) / n + 14)
-    }
+    if (n > 1) nommer(ctx, c, i, n, (H * i) / n + 14)
   })
 }
 
@@ -317,8 +333,7 @@ function styleCercle(p: Ecran, chans: number[], t: number) {
 
 /** Nom du canal i sur n à gauche, à la hauteur y, dans sa teinte (couloirs de l'écran combiné). */
 function nommer(ctx: CanvasRenderingContext2D, c: number, i: number, n: number, y: number) {
-  ctx.fillStyle = `hsla(${teinteCanal(i, n)}, 95%, 65%, 0.9)`
-  ctx.fillText(nomCanal(c), 8, y)
+  etiquette(ctx, nomCanal(c), 8, y, teinteCanal(i, n))
 }
 
 /** Courbes : le spectre courant en courbe lissée et remplie ; les canaux se superposent en combiné. */
