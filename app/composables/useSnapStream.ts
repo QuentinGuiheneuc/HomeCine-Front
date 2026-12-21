@@ -99,6 +99,8 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
   let lastAt = 0
   let msgId = 1
   let routed = false
+  /** Octets reçus pas encore assemblés en message Snapcast complet. */
+  let reste = new Uint8Array(0)
   /** Un seul refresh du jeton par connexion demandée : pas de boucle si la session est morte. */
   let authRetried = false
   let lastChunkAt = 0
@@ -190,6 +192,30 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
     } catch {
       retry()
     }
+  }
+
+  /**
+   * Le pont relaie le TCP tel quel : un message WS peut porter un bout de
+   * message Snapcast, ou plusieurs (un WireChunk de 24 canaux fait ~46 Ko).
+   * On recolle, puis on découpe selon le `size` de chaque en-tête.
+   */
+  function onData(data: ArrayBuffer) {
+    let buf = new Uint8Array(data)
+    if (reste.length) {
+      const b = new Uint8Array(reste.length + buf.length)
+      b.set(reste)
+      b.set(buf, reste.length)
+      buf = b
+    }
+    let off = 0
+    while (buf.length - off >= SNAP_HEADER_BYTES) {
+      const fin = off + SNAP_HEADER_BYTES + readHeader(new DataView(buf.buffer, buf.byteOffset + off)).size
+      if (fin > buf.length) break
+      // une copie par message : onBinary lit dès l'octet 0, et le PCM veut un décalage pair
+      onBinary(buf.slice(off, fin).buffer)
+      off = fin
+    }
+    reste = buf.slice(off)
   }
 
   function onBinary(data: ArrayBuffer) {
@@ -294,15 +320,19 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
       error.value = 'Session expirée : reconnecte-toi à HomeCine'
       return
     }
-    if (ws) {
-      ws.onclose = null
-      ws.onmessage = null
-      ws.onerror = null
-      ws.close()
-      ws = null
-    }
+    dropSocket()
     stopTimers()
     connect(true)
+  }
+
+  /** Ferme la socket sans son onclose, qui arriverait après coup et couperait les minuteries d'une connexion neuve. */
+  function dropSocket() {
+    if (!ws) return
+    ws.onclose = null
+    ws.onmessage = null
+    ws.onerror = null
+    ws.close()
+    ws = null
   }
 
   /** `retry` : reconnexion après refresh du jeton (sinon, une demande de l'utilisateur). */
@@ -313,6 +343,7 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
     status.value = 'connecting'
     error.value = null
     routed = false
+    reste = new Uint8Array(0) // une connexion neuve démarre sur un début de message
     if (!retry) authRetried = false
 
     // URL reconstruite à chaque connexion : le token voyage en query et doit
@@ -343,7 +374,7 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
 
     ws.onmessage = (e: MessageEvent) => {
       if (e.data instanceof ArrayBuffer) {
-        onBinary(e.data)
+        onData(e.data)
         return
       }
       // Le pont ne parle en texte que pour signaler un refus d'authentification.
@@ -385,6 +416,8 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
       if (e.code === 4000) {
         levels.value = []
         error.value = 'Écoute reprise sur un autre appareil'
+      } else if (e.code === 1013 && e.reason.startsWith('navigateur trop lent') && reprendre()) {
+        // repart seul en direct, sans erreur
       } else if (e.code === 1013) {
         error.value = e.reason || 'Flux interrompu : reconnecte-toi pour repartir en direct'
       } else if (e.code === 1008) {
@@ -405,8 +438,7 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
 
   function disconnect() {
     stopTimers()
-    ws?.close()
-    ws = null
+    dropSocket()
     status.value = 'idle'
     levels.value = []
     format.value = null
@@ -433,7 +465,46 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
     routed = false
   })
 
-  onBeforeUnmount(disconnect)
+  /* Onglet caché (autre onglet, fenêtre réduite ou recouverte) : le navigateur
+     bride puis gèle la page, qui ne lit plus la socket ; le retard s'accumule
+     côté pont jusqu'au 1013 « navigateur trop lent ». Rien n'est affiché de
+     toute façon : on coupe, et on reprend au retour. */
+  let pausedHidden = false
+
+  /* Page bridée ou gelée SANS visibilitychange (fenêtre recouverte ou mise de côté,
+     panneau masqué, économie d'énergie) : le pont coupe en 1013 « trop lent ».
+     Ce 1013 n'arrive qu'au dégel : on repart en direct. Trois fois en une minute,
+     c'est que la page n'arrive pas à suivre même au premier plan : on le dit. */
+  let reprises: number[] = []
+  function reprendre(): boolean {
+    const t = Date.now()
+    reprises = reprises.filter(r => t - r < 60_000)
+    if (reprises.length >= 3) return false
+    reprises.push(t)
+    if (document.hidden) {
+      disconnect()
+      pausedHidden = true
+    } else {
+      restart()
+    }
+    return true
+  }
+  function onVisibility() {
+    if (document.hidden) {
+      if (status.value !== 'connected' && status.value !== 'connecting') return
+      pausedHidden = true
+      disconnect()
+    } else if (pausedHidden) {
+      pausedHidden = false
+      connect()
+    }
+  }
+  if (import.meta.client) document.addEventListener('visibilitychange', onVisibility)
+
+  onBeforeUnmount(() => {
+    if (import.meta.client) document.removeEventListener('visibilitychange', onVisibility)
+    disconnect()
+  })
 
   return { status, error, format, levels, bufferMs, clientId, connect, disconnect, restart }
 }
