@@ -9,7 +9,7 @@ export type EqPreset = {
     config: string
     path_eq: string
     order: string[]
-  } & Pick<EqTemplate, 'gain_in_db' | 'gain_out_db' | 'dsp_format' | 'channel_song' | 'channel_map'>
+  } & Pick<EqTemplate, 'gain_in_db' | 'gain_out_db' | 'dsp_format' | 'channel_song' | 'channel_map' | 'channel_fx' | 'reverb_room' | 'fx_bypass'>
   /* null quand le profil ne se charge pas (ex. son layout a été supprimé) : `error` dit pourquoi */
   eq?: {
     config?: {
@@ -59,7 +59,33 @@ export type EqTemplate = {
   channel_map?: string[]
   /** par canal, les bandes ; l'ordre du tableau fait foi */
   channels?: Record<string, EqTemplateBand[]>
+  /** par canal, les effets après l'EQ */
+  channel_fx?: Record<string, EqChannelFx>
+  /** salle commune de la réverbération */
+  reverb_room?: EqReverbRoom
+  /** effets coupés sur tous les canaux (leur valeur reste) ; s'ajoute au bypass de chaque canal */
+  fx_bypass?: EqFxNom[]
 }
+export type EqFxNom = 'gain_db' | 'delay_ms' | 'decorrelation' | 'reverb' | 'invert' | 'mute' | 'solo'
+/** Effets d'un canal ; absent ou null = défaut. Nombres en number, booléens en true/false (sinon 400). */
+export type EqChannelFx = {
+  /** -60..12, défaut 0 */
+  gain_db?: number
+  /** 0..100, défaut 0 ; ~2,9 ms par mètre */
+  delay_ms?: number
+  invert?: boolean
+  mute?: boolean
+  /** dès qu'un canal est en solo, seuls les canaux en solo sonnent */
+  solo?: boolean
+  /** 0..1, défaut 0 */
+  decorrelation?: number
+  /** 0..1, défaut 0 : dosage de la salle sur le canal */
+  reverb?: number
+  /** effets coupés sur ce canal : leur valeur reste, le serveur les traite comme absents */
+  bypass?: EqFxNom[]
+}
+/** 0..1 (défaut 0,5), 0..1 (défaut 0,5), 0..100 ms (défaut 0) */
+export type EqReverbRoom = { size?: number, damping?: number, predelay_ms?: number }
 /** `error` : fichier invalide sur le serveur */
 export type EqTemplateInfo = { name: string, description: string, error?: string }
 

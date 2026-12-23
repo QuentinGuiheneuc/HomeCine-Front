@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import http from "@/src/lib/https"
+import ChannelFx from '@/components/eq/ChannelFx.vue'
+import type { EqTemplate } from '@/src/api/eq'
 import {
   apiCellsToBands,
   bandsToApiCells,
@@ -19,11 +21,17 @@ type LayoutDef = {
 type EqPayload = {
   layouts: Record<string, LayoutDef>
   eqListe: Record<string, any[]>
-  configLayouts?: { rate: number; config: string }
+  configLayouts?: { rate: number; config: string } & Pick<EqTemplate, 'channel_fx' | 'reverb_room' | 'fx_bypass'>
+  /** order = ordre effectif des canaux du profil */
+  config?: { order?: string[] }
 }
 
 type ApiPreset = {
+  id?: number
   name: string
+  description?: string
+  /** config du profil en base (celle que PUT /eq/:id remplace) */
+  config?: Record<string, unknown> & Pick<EqTemplate, 'channel_fx' | 'reverb_room' | 'fx_bypass'>
   /* null quand le profil ne se charge pas (ex. layout supprimé) : `error` dit pourquoi */
   eq: EqPayload | null
   error?: string
@@ -91,6 +99,42 @@ async function postEqPreset() {
 }
 
 onMounted(fetchEq)
+
+/* ── Effets par canal : PUT /eq/:id (base + fichier, à chaud). /eq/q n'écrit que le
+   fichier de bandes : des effets passés par là seraient écrasés au prochain PUT. ── */
+const fxCanaux = computed(() => selectedPreset.value?.eq?.config?.order ?? channelItems.value.map(i => i.value))
+const channelFx = computed({
+  get: () => selectedPreset.value?.config?.channel_fx ?? selectedPreset.value?.eq?.configLayouts?.channel_fx,
+  set: v => majEffets({ channel_fx: v })
+})
+const reverbRoom = computed({
+  get: () => selectedPreset.value?.config?.reverb_room ?? selectedPreset.value?.eq?.configLayouts?.reverb_room,
+  set: v => majEffets({ reverb_room: v })
+})
+const fxBypass = computed({
+  get: () => selectedPreset.value?.config?.fx_bypass ?? selectedPreset.value?.eq?.configLayouts?.fx_bypass,
+  set: v => majEffets({ fx_bypass: v })
+})
+
+let fxTimer: ReturnType<typeof setTimeout> | null = null
+function majEffets(part: Pick<EqTemplate, 'channel_fx' | 'reverb_room' | 'fx_bypass'>) {
+  const p = selectedPreset.value
+  if (!p?.eq?.configLayouts || !p.config || p.id == null) return
+  // les deux copies : /eq/q (Sauvegarder) renvoie configLayouts fusionné à config
+  Object.assign(p.config, part)
+  Object.assign(p.eq.configLayouts, part)
+  if (fxTimer) clearTimeout(fxTimer)
+  // court délai : mute / solo s'entendent tout de suite, un curseur ne part qu'à l'arrêt
+  fxTimer = setTimeout(() => void appliquerEffets(p), 300)
+}
+
+async function appliquerEffets(p: ApiPreset) {
+  try {
+    await http.put(`/eq/${p.id}`, { name: p.name, description: p.description ?? '', config: p.config })
+  } catch (e) {
+    toast.add({ title: 'Effets non appliqués', description: apiError(e), color: 'error' })
+  }
+}
 
 const presets = computed(() => presetsData.value || [])
 const presetItems = computed(() => presets.value.map(p => ({ label: p.eq ? p.name : `${p.name} (illisible)`, value: p.name, disabled: !p.eq })))
@@ -464,6 +508,18 @@ watch([eqCurve, dbRange], scheduleDraw)
             </div>
           </UCard>
         </div>
+
+        <UCard v-if="selectedPreset?.eq">
+          <ChannelFx
+            v-model:fx="channelFx"
+            v-model:salle="reverbRoom"
+            v-model:bypass="fxBypass"
+            :canaux="fxCanaux"
+          />
+          <p class="text-xs text-dimmed mt-3">
+            Appliqué au profil tout de suite (sans Sauvegarder), à chaud dans les lecteurs.
+          </p>
+        </UCard>
       </div>
     </main>
   </div>

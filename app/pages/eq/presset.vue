@@ -13,6 +13,7 @@ import {
   type UiBand
 } from '~/utils/eqTools'
 import ChannelSongGrid from '@/components/eq/ChannelSongGrid.vue'
+import ChannelFx from '@/components/eq/ChannelFx.vue'
 import {
   getEqTemplates, getEqTemplate, saveEqTemplate, deleteEqTemplate, createEqFromTemplate, getEqPresets,
   type EqTemplate, type EqTemplateBand, type EqTemplateInfo
@@ -62,8 +63,8 @@ function poser(t: EqTemplate) {
 
 async function ouvrir(name: string) {
   try {
-    const { description, gain_in_db, gain_out_db, dsp_format, channel_song, channel_map, channels } = await getEqTemplate(name)
-    poser({ description, gain_in_db, gain_out_db, dsp_format, channel_song, channel_map, channels })
+    const { description, gain_in_db, gain_out_db, dsp_format, channel_song, channel_map, channels, channel_fx, reverb_room, fx_bypass } = await getEqTemplate(name)
+    poser({ description, gain_in_db, gain_out_db, dsp_format, channel_song, channel_map, channels, channel_fx, reverb_room, fx_bypass })
     nom.value = name
     estNouveau.value = false
   } catch (e) {
@@ -115,6 +116,12 @@ async function supprimer(name: string) {
 
 /* ── Bandes par canal ───────────────────────────────────────────────────── */
 const canaux = computed(() => Object.keys(tpl.value?.channels ?? {}))
+/** Effets : les voies du mapping, puis les canaux à bandes, puis ceux qui ont déjà des effets */
+const canauxFx = computed(() => [...new Set([
+  ...(tpl.value?.channel_map ?? []),
+  ...canaux.value,
+  ...Object.keys(tpl.value?.channel_fx ?? {})
+])])
 const canal = ref('')
 const ajoutCanal = ref<string>()
 // un canal perso né dans le channel_song du preset peut aussi recevoir des bandes
@@ -236,7 +243,10 @@ async function importerProfil() {
       dsp_format: c.dsp_format,
       channel_song: c.channel_song,
       channel_map: c.channel_map,
-      channels: p.eq?.eqListe
+      channels: p.eq?.eqListe,
+      channel_fx: c.channel_fx,
+      reverb_room: c.reverb_room,
+      fx_bypass: c.fx_bypass
     }))
     toast.add({ title: `Preset ${n} enregistré depuis ${p.name}`, color: 'success' })
     importOpen.value = false
@@ -530,6 +540,16 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
           <!-- channel_song -->
           <UCard>
             <ChannelSongGrid v-model="tpl.channel_song" :labels="LABELS" />
+          </UCard>
+
+          <!-- channel_fx / reverb_room -->
+          <UCard>
+            <ChannelFx
+              v-model:fx="tpl.channel_fx"
+              v-model:salle="tpl.reverb_room"
+              v-model:bypass="tpl.fx_bypass"
+              :canaux="canauxFx"
+            />
           </UCard>
 
           <!-- Bandes -->
