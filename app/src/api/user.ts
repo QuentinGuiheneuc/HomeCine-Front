@@ -36,3 +36,21 @@ export async function getUsers(): Promise<AppUser[]> {
   const d = res.data?.data ?? res.data ?? []
   return Array.isArray(d) ? d : (d?.items ?? d?.users ?? [])
 }
+
+/** Réglages du compte. Lus ici et pas dans le jeton, dont la copie date de la connexion. */
+export type UserSettings = {
+  ui?: { primary: string, neutral: string }
+  appearance?: 'light' | 'dark'
+  /** page /eq/view */
+  eqView?: { style: string, mode: 'multi' | 'combine' }
+}
+
+/** null si le compte n'a aucun réglage */
+export async function getUserSettings(): Promise<UserSettings | null> {
+  return (await http.get('/settings')).data ?? null
+}
+
+/** Fusion par clé côté serveur : une clé envoyée est remplacée en entier, les autres sont gardées. */
+export async function postUserSettings(s: UserSettings): Promise<void> {
+  await http.post('/settings', s)
+}

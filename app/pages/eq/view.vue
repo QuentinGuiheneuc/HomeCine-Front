@@ -4,12 +4,13 @@
  * VU-mètres de l'EQ) : un relief de lignes lumineuses par canal, la fréquence
  * en largeur, le temps qui file vers le fond, un arc-en-ciel du devant au fond.
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ChannelMeters from '@/components/eq/ChannelMeters.vue'
 import { useSnapStream } from '@/composables/useSnapStream'
 import { useSnapWs } from '@/composables/useSnapWs'
 import { CHANNEL_LAYOUTS } from '~/utils/channelLayouts'
 import { spectreLog } from '~/utils/spectre'
+import { getUserSettings, postUserSettings } from '@/src/api/user'
 
 const BANDES = 72 // points par ligne (fréquence, échelle log)
 const RANGS = 28 // lignes d'historique par canal
@@ -535,9 +536,28 @@ function dessiner(now: number) {
   if (p) dessin(p, histo.map((_, c) => c), t)
 }
 
-onMounted(() => {
+/* Style et mode retenus sur le compte (settings.eqView) ; relief / multi tant que rien n'est enregistré. */
+let reglagesLus = false
+let sauverTimer: ReturnType<typeof setTimeout> | null = null
+watch([style, mode], () => {
+  if (!reglagesLus) return
+  if (sauverTimer) clearTimeout(sauverTimer)
+  sauverTimer = setTimeout(() => {
+    // serveur ancien : 400 sur eqView seul ; on garde le choix en mémoire, sans message
+    postUserSettings({ eqView: { style: style.value, mode: mode.value } }).catch(() => {})
+  }, 400)
+})
+
+onMounted(async () => {
   snapRpc.connect()
   raf = requestAnimationFrame(dessiner)
+  try {
+    const v = (await getUserSettings())?.eqView
+    if (v && v.style in STYLES) style.value = v.style as Style
+    if (v?.mode === 'multi' || v?.mode === 'combine') mode.value = v.mode
+  } catch { /* serveur injoignable : réglages en mémoire */ }
+  await nextTick() // le watch voit le chargement avant d'être armé : rien n'est renvoyé
+  reglagesLus = true
 })
 onBeforeUnmount(() => cancelAnimationFrame(raf))
 </script>
