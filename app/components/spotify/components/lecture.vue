@@ -1,32 +1,16 @@
 <script setup lang="ts">
 import { useDebounceFn } from '@vueuse/core'
 import { useLecteursWs } from '@/composables/useLecteursWs'
+import { useActiveLecteur } from '@/composables/useActiveLecteur'
 
-const { isLecteurSlideoverOpen, isQueueSlideoverOpen, activeLecteurId } = useDashboard()
+const { isLecteurSlideoverOpen, isQueueSlideoverOpen } = useDashboard()
 
 /* ── WebSocket lecteurs ─────────────────────────────────────────────────── */
 
 let ws = useLecteursWs()
 
-/* Lecteur actif :
- *  1. Sélection manuelle via LecteurSlideover (activeLecteurId)
- *  2. Premier en lecture
- *  3. Premier alive
- *  4. Premier de la liste
- */
-const activeLecteur = computed(() => {
-  const list = ws.lecteurs.value
-  if (activeLecteurId.value != null) {
-    const selected = list.find(l => l.id === activeLecteurId.value)
-    if (selected) return selected
-  }
-  return (
-    list.find(l => l.playing) ??
-    list.find(l => l.alive)               ??
-    list[0]                               ??
-    null
-  )
-})
+/* Lecteur actif : même choix que le mini-lecteur de la sidebar (useActiveLecteur) */
+const activeLecteur = useActiveLecteur()
 
 /* ── Dérivés piste ──────────────────────────────────────────────────────── */
 

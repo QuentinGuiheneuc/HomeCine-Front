@@ -6,10 +6,12 @@ import DeviceSpotifySlideover from '~/components/DeviceSpotifySlideover.vue'
 import DeviceAddSlideover from '~/components/DeviceAddSlideover.vue'
 import LecteurSlideover from '~/components/LecteurSlideover.vue'
 import LecteurQueueSlideover from '~/components/LecteurQueueSlideover.vue'
+import SidebarPlayer from '~/components/SidebarPlayer.vue'
 
 const { menue } = useDashboard()
 const { isAuthenticated } = useAuth()
 const { isAdmin } = useCurrentUser()
+const route = useRoute()
 const { isEnabled: isProtocolEnabled } = useProtocols()
 const open = menue
 
@@ -142,6 +144,8 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
           tooltip
           class="mt-auto"
         />
+
+        <SidebarPlayer v-if="!route.path.startsWith('/musique')" :collapsed="collapsed" />
       </template>
 
       <template #footer="{ collapsed }">
