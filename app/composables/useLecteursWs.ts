@@ -76,6 +76,9 @@ function _useLecteursWs() {
   on((msg) => {
     switch (msg?.method) {
       case 'Lecteur.Init': {
+        // socket authentifiée (le jeton voyage en ?token=, sans Lecteur.Auth) : la garde anti-boucle
+        // repart à zéro, sinon trois jetons remplacés par une autre connexion la bloquaient jusqu'au rechargement
+        authRetries = 0
         if (!Array.isArray(msg.lecteurs)) break
         const map: Record<number, LecteurState> = {}
         const queues: Record<number, QueueItem[]> = { ...queuesById.value }
