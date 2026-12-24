@@ -1,22 +1,16 @@
 <script setup lang="ts">
 import { useLecteursWs } from '@/composables/useLecteursWs'
+import { useActiveLecteur } from '@/composables/useActiveLecteur'
 import type { QueueItem } from '@/types/lecteur'
 
 const toast = useToast()
 
-const { isQueueSlideoverOpen, activeLecteurId } = useDashboard()
+const { isQueueSlideoverOpen } = useDashboard()
 const ws = useLecteursWs()
 
-/* ── Lecteur actif ──────────────────────────────────────────────────────── */
+/* ── Lecteur actif : le même que la barre de /musique et le mini-lecteur ── */
 
-const activeLecteur = computed(() => {
-  const list = ws.lecteurs.value
-  if (activeLecteurId.value != null) {
-    const sel = list.find(l => l.id === activeLecteurId.value)
-    if (sel) return sel
-  }
-  return list.find(l => l.playing) ?? list[0] ?? null
-})
+const activeLecteur = useActiveLecteur()
 
 /* ── File d'attente ─────────────────────────────────────────────────────── */
 

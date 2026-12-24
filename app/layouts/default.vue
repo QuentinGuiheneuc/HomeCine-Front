@@ -11,7 +11,6 @@ import SidebarPlayer from '~/components/SidebarPlayer.vue'
 const { menue } = useDashboard()
 const { isAuthenticated } = useAuth()
 const { isAdmin } = useCurrentUser()
-const route = useRoute()
 const { isEnabled: isProtocolEnabled } = useProtocols()
 const open = menue
 
@@ -145,7 +144,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
           class="mt-auto"
         />
 
-        <SidebarPlayer v-if="!route.path.startsWith('/musique')" :collapsed="collapsed" />
+        <SidebarPlayer v-if="!$route.path.startsWith('/musique')" :collapsed="collapsed" />
       </template>
 
       <template #footer="{ collapsed }">
