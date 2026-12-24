@@ -11,6 +11,8 @@ import {
 import LecteurCreateModal from '@/components/lecteur/LecteurCreateModal.vue'
 
 const toast = useToast()
+// créer, modifier, supprimer : réservé aux admins côté serveur (403 sinon) ; start/stop restent à tous
+const { isAdmin } = useCurrentUser()
 
 /* Modale de création (tout le flux passe par là) */
 const isNewOpen = ref(false)
@@ -139,7 +141,14 @@ onMounted(fetchLecteurs)
 
       <template #right>
         <div class="flex items-center gap-2">
-          <UButton icon="i-lucide-plus" color="primary" @click="isNewOpen = true">Nouveau</UButton>
+          <UButton
+            v-if="isAdmin"
+            icon="i-lucide-plus"
+            color="primary"
+            @click="isNewOpen = true"
+          >
+            Nouveau
+          </UButton>
           <UButton icon="i-lucide-refresh-ccw" color="neutral" :loading="loading" @click="fetchLecteurs">Rafraîchir</UButton>
         </div>
       </template>
@@ -204,8 +213,23 @@ onMounted(fetchLecteurs)
               </div>
 
               <div class="flex flex-col items-end gap-2">
-                <UButton :to="`/lecteurs/${l.id}`" size="xs" variant="ghost" color="neutral">Éditer</UButton>
-                <UButton size="xs" color="red" variant="ghost" @click="onDelete(l.id)">Supprimer</UButton>
+                <UButton
+                  :to="`/lecteurs/${l.id}`"
+                  size="xs"
+                  variant="ghost"
+                  color="neutral"
+                >
+                  {{ isAdmin ? 'Éditer' : 'Voir' }}
+                </UButton>
+                <UButton
+                  v-if="isAdmin"
+                  size="xs"
+                  color="red"
+                  variant="ghost"
+                  @click="onDelete(l.id)"
+                >
+                  Supprimer
+                </UButton>
               </div>
             </div>
 

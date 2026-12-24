@@ -19,6 +19,8 @@ import type { Fifo } from '@/src/api/fifo'
 const toast = useToast()
 const route = useRoute()
 const router = useRouter()
+// sauvegarde réservée aux admins côté serveur (403 sinon) ; start/stop restent à tous
+const { isAdmin } = useCurrentUser()
 
 const id = Number(route.params.id)
 
@@ -274,7 +276,14 @@ onMounted(async () => {
           </UButton>
           <UButton v-else color="amber" variant="ghost" @click="onStop">⏹ Stop</UButton>
 
-          <UButton color="primary" :loading="saving" @click="onSave">Sauvegarder</UButton>
+          <UButton
+            v-if="isAdmin"
+            color="primary"
+            :loading="saving"
+            @click="onSave"
+          >
+            Sauvegarder
+          </UButton>
         </div>
       </div>
 

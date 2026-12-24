@@ -40,6 +40,8 @@ const emit = defineEmits<{
 
 const isFp = (t: any) => (t?.source ?? '').toLowerCase() === 'fileplayer'
 const hasFileplayer = computed(() => props.tracks.some(isFp))
+// enrichissement (candidats, recherche, écriture, renommage) : réservé aux admins côté serveur (403 sinon)
+const { isAdmin } = useCurrentUser()
 
 /* Scroll infini : un capteur en bas déclenche le chargement de la page suivante */
 const sentinel = ref<HTMLElement | null>(null)
@@ -100,7 +102,7 @@ function onDelete() {
           <p class="mt-2 text-xs text-dimmed">{{ props.tracks.length }} titre{{ props.tracks.length !== 1 ? 's' : '' }}</p>
           <div class="mt-3 flex items-center gap-2 flex-wrap">
             <UButton icon="i-lucide-play" size="sm" :disabled="!props.tracks.length" @click="emit('play-all')">Lire</UButton>
-            <UButton v-if="hasFileplayer" icon="i-lucide-wand-sparkles" size="sm" variant="soft" color="neutral" @click="emit('enrich-all')">Enrichir tout</UButton>
+            <UButton v-if="hasFileplayer && isAdmin" icon="i-lucide-wand-sparkles" size="sm" variant="soft" color="neutral" @click="emit('enrich-all')">Enrichir tout</UButton>
             <UButton v-if="props.editable" icon="i-lucide-image" size="sm" variant="soft" color="neutral" @click="editCover">Pochette</UButton>
             <UButton v-if="props.editable" icon="i-lucide-trash-2" size="sm" variant="ghost" color="error" @click="onDelete">Supprimer</UButton>
           </div>
@@ -145,7 +147,7 @@ function onDelete() {
           />
           <span class="text-xs tabular-nums text-dimmed shrink-0">{{ toTime(t.durationMs ?? t.duration_ms, '') }}</span>
           <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-            <UButton v-if="isFp(t)" size="2xs" variant="ghost" color="neutral" icon="i-lucide-wand-sparkles" title="Enrichir (tags + pochette)" @click="emit('enrich-track', t)" />
+            <UButton v-if="isFp(t) && isAdmin" size="2xs" variant="ghost" color="neutral" icon="i-lucide-wand-sparkles" title="Enrichir (tags + pochette)" @click="emit('enrich-track', t)" />
             <UButton v-if="isYoutube(t)" size="2xs" variant="ghost" color="neutral" icon="i-lucide-download" title="Télécharger" @click="emit('download-track', t)" />
             <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-list-plus"   title="Ajouter à la file"        @click="emit('enqueue-track', t)" />
             <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-folder-plus" title="Ajouter à une collection" @click="emit('add-to-playlist', t)" />

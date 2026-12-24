@@ -1,14 +1,6 @@
-const ADMIN_ROUTES = [
-  '/settings/members',
-  '/settings/browsers',
-  '/settings/spotify',
-]
-
-export default defineNuxtRouteMiddleware((to) => {
+/* Posé par definePageMeta({ middleware: 'admin' }) : toute la page est réservée aux admins.
+   Une liste de chemins filtrait en plus ici et laissait passer update, fifo, partages et credentials. */
+export default defineNuxtRouteMiddleware(() => {
   const { isAdmin } = useCurrentUser()
-
-  const isAdminRoute = ADMIN_ROUTES.some(r => to.path.startsWith(r))
-  if (isAdminRoute && !isAdmin.value) {
-    return navigateTo('/settings')
-  }
+  if (!isAdmin.value) return navigateTo('/settings')
 })
