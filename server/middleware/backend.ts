@@ -12,18 +12,21 @@
  *
  * Chaque serveur garde sa session : les cookies posés par un back-end (REFRESH_TOKEN, IKEY…)
  * sont renommés nom~hote-port à l'aller vers le navigateur, et rendus sous leur nom au
- * retour vers CE serveur seulement. Même suffixe que la réserve TOKEN~… de TeamsMenu.
+ * retour vers CE serveur seulement.
  */
 export default defineEventHandler(async (event) => {
   const isProxy = event.path.startsWith('/proxy/')
   if (!isProxy && !/^\/refresh(\?|$)/.test(event.path)) return
 
-  const hote = await serveurActif(event)
+  // en-tête Cookie lu une fois : choix du serveur et cookies à lui transmettre
+  const paires = lirePaires(getHeader(event, 'cookie') ?? '')
+  const choix = paires.find(([n]) => n === 'SERVEUR')?.[1]
+  const hote = await serveurActif(event, choix && decoder(choix))
   const suffixe = `~${hote.replace(':', '-')}`
   // redirect manual : la 302 (et ses Set-Cookie, ex. /spotify/login) repart au navigateur au lieu d'être suivie ici
   return proxyRequest(event, `http://${hote}` + (isProxy ? event.path.slice('/proxy'.length) : event.path), {
     fetchOptions: { redirect: 'manual' },
-    headers: { cookie: cookiesPour(getHeader(event, 'cookie') ?? '', suffixe) },
+    headers: { cookie: cookiesPour(paires, suffixe) },
     onResponse: (e) => {
       const sc = e.node.res.getHeader('set-cookie')
       if (sc) e.node.res.setHeader('set-cookie', renommer(Array.isArray(sc) ? sc : [String(sc)], suffixe))
@@ -31,9 +34,27 @@ export default defineEventHandler(async (event) => {
   })
 })
 
+type Paire = readonly [string, string]
+
+/** En-tête Cookie → [nom, valeur], valeurs laissées encodées : l'en-tête est recomposé tel quel */
+function lirePaires(header: string): Paire[] {
+  return header.split(/;\s*/).filter(p => p.includes('=')).map((p) => {
+    const i = p.indexOf('=')
+    return [p.slice(0, i), p.slice(i + 1)] as const
+  })
+}
+
+/** Valeur de cookie décodée (SERVEUR = hote%3Aport) ; malformée, elle reste brute, comme avec getCookie de h3 */
+function decoder(v: string): string {
+  try {
+    return decodeURIComponent(v)
+  } catch {
+    return v
+  }
+}
+
 /** Cookies pour ce serveur : ceux du front tels quels, les siens sans suffixe, jamais ceux d'un autre serveur */
-function cookiesPour(header: string, suffixe: string): string {
-  const paires = header.split(/;\s*/).filter(p => p.includes('=')).map(p => [p.slice(0, p.indexOf('=')), p.slice(p.indexOf('=') + 1)] as const)
+function cookiesPour(paires: Paire[], suffixe: string): string {
   const siens = new Map(paires.filter(([n]) => n.endsWith(suffixe)).map(([n, v]) => [n.slice(0, -suffixe.length), v]))
   // ~ : cookie rangé par serveur ; %40 : réserve TOKEN@hote d'avant ce rangement
   const communs = paires.filter(([n]) => !/~|%40/.test(n) && !siens.has(n))

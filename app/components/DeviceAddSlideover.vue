@@ -488,7 +488,7 @@ const DeviceAddSlideoverToggle = () => {
           v-if="wsStatus !== 'connected'"
           color="amber"
           title="WebSocket non connecté"
-          description="Vérifie WS_URL et le endpoint /Device."
+          description="Vérifie PORT_WS_BROADCAST et le endpoint /Device."
           variant="subtle"
         />
 

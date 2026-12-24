@@ -137,19 +137,17 @@ nitro: {
 ```
 
 ```ts
-// app/src/config.ts
+// app/src/config.ts — recopié de runtimeConfig.public au démarrage (plugins/config.ts)
 const appConfig = {
-  API_URL:          process.env.API_URL          ?? '/proxy',            // REST via proxy Nitro
-  WS_URL:           process.env.WS_BASE          ?? 'ws://192.168.1.19:8099',
-  WS_URL_BROADCAST: process.env.WS_URL_BROADCAST ?? 'ws://192.168.1.19:9086'
-} as const
+  API_URL:           '/proxy',        // REST via le relais Nitro
+  WS_HOST:           '192.168.1.19',  // HOST_SERV, ou l'hôte du serveur choisi dans le menu
+  WS_PORT:           8099,            // PORT_WS
+  WS_PORT_BROADCAST: 9086             // PORT_WS_BROADCAST
+}
 ```
 
-`nuxt.config.ts` injecte `API_URL` et `WS_BASE` dans le bundle client via `vite.define` :
-ces variables sont **figées au build**, un changement impose de rebuilder.
-
-> ⚠️ Sur une autre installation, changer l'IP dans `nuxt.config.ts` **et** dans
-> `app/src/config.ts` (ou fournir `API_URL` / `WS_BASE` / `WS_URL_BROADCAST` au build).
+`HOST_SERV`, `PORT_WS` et `PORT_WS_BROADCAST` sont lus au démarrage (voir les variables
+d'environnement plus haut) : changer de back-end ne demande pas de rebuild.
 
 ### Pourquoi un proxy ?
 
@@ -307,14 +305,15 @@ mappers tolèrent les deux.
 
 ## Temps réel — WebSockets
 
-Toutes les sockets passent par `wsProxyUrl(path)` (`app/utils/ws.ts`) : base `WS_URL`
-(ou `WS_URL_BROADCAST` pour `Device`) + `?token=` pour l'authentification.
+Toutes les sockets passent par `wsProxyUrl(path)` (`app/utils/ws.ts`) : `ws://WS_HOST:WS_PORT`
+(port `WS_PORT_BROADCAST` pour `Device`) + `?token=` pour l'authentification. `WS_HOST` suit
+le serveur choisi dans le menu de serveur.
 
 | Endpoint | Composable | Rôle |
 |---|---|---|
 | `/lecteur-live` | `useLecteursWs` | État et commandes des lecteurs (partagé pour toute l'app) |
 | `/controlOfDevice` | `useDeviceControlWs` | État et contrôle des appareils de sortie (singleton) |
-| `/Device` | `DeviceAddSlideover` | Découverte des appareils (port `WS_URL_BROADCAST`) |
+| `/Device` | `DeviceAddSlideover` | Découverte des appareils (port `WS_PORT_BROADCAST`) |
 | `/Snap` | `useSnapWs` | Snapcast en JSON-RPC 2.0 (réponses corrélées par `id`) |
 | `/spotify-player` | `useSpotifyPlayerWs` | État du player Spotify (devices, piste) |
 
@@ -565,7 +564,7 @@ app/
 │   ├── api/                     # library, dbPlaylists, genres, saved, lecteur, eq, credentials,
 │   │                            # librespot, appkey, services, vban, sendspin, snap, admin…
 │   ├── lib/https.ts             # Axios + intercepteurs (Bearer, refresh, X-Browser)
-│   └── config.ts                # API_URL / WS_URL / WS_URL_BROADCAST
+│   └── config.ts                # API_URL / WS_HOST / WS_PORT / WS_PORT_BROADCAST
 ├── utils/                       # ws, cookies, browser, audioLayouts, channelLayouts,
 │                                # eqTools, eqPreset, lecteurOptions, nowPlaying, youtube
 ├── layouts/default.vue          # Sidebar dynamique + slideovers globaux

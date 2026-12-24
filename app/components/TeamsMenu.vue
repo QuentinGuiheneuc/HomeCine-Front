@@ -1,30 +1,20 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import { refreshAccessToken } from '@/src/lib/https'
-import { CookieName, getCookie, setCookie, deleteCookie } from '@/utils/cookies'
+import http, { refreshAccessToken } from '@/src/lib/https'
+import type { Serveur, Serveurs } from '@/src/config'
+import { CookieName, setCookie, deleteCookie } from '@/utils/cookies'
 
 defineProps<{
   collapsed?: boolean
 }>()
 
-interface Serveur { nom: string, hote: string }
-interface Serveurs { liste: Serveur[], actif: string }
-
 const { isAdmin } = useCurrentUser()
 const { ok, ko } = useToastHelpers()
 
-// liste lue à l'exécution côté Nuxt (HOST_SERV + SERVEURS + ajouts) ; actif = celui que /proxy relaie
-const { data } = useLazyFetch<Serveurs>('/api/serveurs', { server: false })
+// HOST_SERV + SERVEURS + ajouts, chargés une fois par plugins/config.ts et partagés par tous les menus ;
+// actif = celui que /proxy relaie (un cookie SERVEUR hors liste y retombe sur le défaut)
+const data = useState<Serveurs | null>('serveurs')
 const actif = computed(() => data.value?.liste.find(s => s.hote === data.value?.actif))
-
-// cookie SERVEUR d'un serveur retiré de la liste : /proxy est revenu au défaut, les WebSocket doivent suivre
-watch(data, (d) => {
-  const c = getCookie(CookieName.SERVEUR)
-  if (d && c && c !== d.actif) {
-    deleteCookie(CookieName.SERVEUR)
-    window.location.reload()
-  }
-})
 
 // serveur cliqué, en attente de confirmation
 const cible = ref<Serveur | null>(null)
@@ -33,21 +23,13 @@ const confirmer = computed({
   set: (v) => { if (!v) cible.value = null }
 })
 
-/* Chaque serveur garde son jeton : TOKEN est celui du serveur actif, les autres
-   attendent dans TOKEN~hote-port. Les cookies du back-end (REFRESH_TOKEN…) sont
-   rangés de la même façon par le relais (server/middleware/backend.ts). */
-const reserve = (hote: string) => `${CookieName.TOKEN}~${hote.replace(':', '-')}`
-
-function choisir(s: Serveur) {
-  const ancien = data.value?.actif
-  if (!ancien || s.hote === ancien) return
-  const jeton = getCookie(CookieName.TOKEN)
-  if (jeton) setCookie(reserve(ancien), jeton)
-  const sien = getCookie(reserve(s.hote))
-  if (sien) setCookie(CookieName.TOKEN, sien)
-  else deleteCookie(CookieName.TOKEN)
-  deleteCookie(reserve(s.hote))
+/* Chaque serveur garde sa session : le relais range les cookies du back-end (REFRESH_TOKEN…)
+   par serveur (server/middleware/backend.ts). Changer de serveur, c'est rouvrir la sienne. */
+async function choisir(s: Serveur) {
   setCookie(CookieName.SERVEUR, s.hote, { 'max-age': 60 * 60 * 24 * 365 })
+  deleteCookie(CookieName.TOKEN)
+  // /refresh passe déjà par le nouveau serveur : TOKEN reposé si on y a une session, sinon la connexion prendra le relais
+  await refreshAccessToken()
   // rechargement complet : WebSocket, caches et pages ouvertes repartent sur le nouveau serveur
   window.location.assign('/')
 }
@@ -56,37 +38,37 @@ const ajout = reactive({ open: false, nom: '', hote: '', envoi: false })
 
 async function ajouter() {
   ajout.envoi = true
-  const envoyer = () => $fetch<Serveurs>('/api/serveurs', {
-    method: 'POST',
-    body: { nom: ajout.nom, hote: ajout.hote },
-    headers: { 'Authorization': `Bearer ${getCookie(CookieName.TOKEN) ?? ''}`, 'X-Browser': getCookie(CookieName.BROWSER) ?? '' }
-  })
   try {
-    // jeton de 15 min : un 401 se rattrape par un refresh, comme pour axios
-    data.value = await envoyer().catch(async (e) => {
-      if (e?.statusCode !== 401 || !await refreshAccessToken()) throw e
-      return envoyer()
-    })
+    // baseURL vide : route Nuxt, pas /proxy ; axios pose le jeton et rattrape un 401 par un refresh
+    data.value = (await http.post<Serveurs>('/api/serveurs', { nom: ajout.nom, hote: ajout.hote }, { baseURL: '' })).data
     ok(`Serveur « ${ajout.nom} » ajouté`)
     Object.assign(ajout, { open: false, nom: '', hote: '' })
   } catch (e) {
-    ko((e as { data?: { message?: string } })?.data?.message ?? 'Ajout du serveur impossible')
+    ko((e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Ajout du serveur impossible')
   } finally {
     ajout.envoi = false
   }
 }
 
-const items = computed<DropdownMenuItem[][]>(() => [[
-  { type: 'label', label: 'Serveur' },
-  ...(data.value?.liste ?? []).map(s => ({
-    label: s.nom,
-    description: s.hote,
-    icon: s.hote === data.value?.actif ? 'i-lucide-circle-check' : 'i-lucide-server',
-    onSelect: () => { if (s.hote !== data.value?.actif) cible.value = s }
-  }))
-], ...(isAdmin.value
-  ? [[{ label: 'Ajouter un serveur', icon: 'i-lucide-circle-plus', onSelect: () => { ajout.open = true } }]]
-  : [])])
+const items = computed(() => {
+  const menu: DropdownMenuItem[][] = [[
+    { type: 'label', label: 'Serveur' },
+    ...(data.value?.liste ?? []).map(s => ({
+      label: s.nom,
+      description: s.hote,
+      icon: s.hote === data.value?.actif ? 'i-lucide-circle-check' : 'i-lucide-server',
+      onSelect: () => { if (s.hote !== data.value?.actif) cible.value = s }
+    }))
+  ]]
+  if (isAdmin.value) {
+    menu.push([{
+      label: 'Ajouter un serveur',
+      icon: 'i-lucide-circle-plus',
+      onSelect: () => { ajout.open = true }
+    }])
+  }
+  return menu
+})
 </script>
 
 <template>

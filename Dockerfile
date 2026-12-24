@@ -35,7 +35,6 @@ COPY --from=build --chown=node:node /app/.output ./.output
 USER node
 EXPOSE 3001
 
-# Les URL WebSocket données au navigateur dérivent de HOST_SERV, PORT_WS et
-# PORT_WS_BROADCAST : Nuxt ne relit sa configuration publique au démarrage que
-# sous la forme NUXT_PUBLIC_*.
-CMD ["sh", "-c", "NUXT_PUBLIC_WS_BASE=ws://$HOST_SERV:$PORT_WS NUXT_PUBLIC_WS_URL_BROADCAST=ws://$HOST_SERV:$PORT_WS_BROADCAST exec node .output/server/index.mjs"]
+# Les WebSocket du navigateur visent HOST_SERV sur PORT_WS et PORT_WS_BROADCAST :
+# Nuxt ne relit sa configuration publique au démarrage que sous la forme NUXT_PUBLIC_*.
+CMD ["sh", "-c", "NUXT_PUBLIC_WS_HOST=$HOST_SERV NUXT_PUBLIC_WS_PORT=$PORT_WS NUXT_PUBLIC_WS_PORT_BROADCAST=$PORT_WS_BROADCAST exec node .output/server/index.mjs"]

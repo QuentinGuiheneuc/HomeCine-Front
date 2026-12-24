@@ -2,8 +2,9 @@ export const useAppConfig = () => {
   const config = useRuntimeConfig()
   return {
     API_URL: config.public.apiUrl,
-    WS_URL: config.public.wsBase,
-    WS_URL_BROADCAST: config.public.wsUrlBroadcast
+    WS_HOST: config.public.wsHost,
+    WS_PORT: config.public.wsPort,
+    WS_PORT_BROADCAST: config.public.wsPortBroadcast
   } as const
 }
 
@@ -16,8 +17,13 @@ export const useAppConfig = () => {
 
 export const appConfig = {
   API_URL: '/proxy',
-  WS_URL: 'ws://192.168.1.45:8099',
-  WS_URL_BROADCAST: 'ws://192.168.1.45:9086'
+  WS_HOST: '192.168.1.45',
+  WS_PORT: 8099,
+  WS_PORT_BROADCAST: 9086
 }
 
 export default appConfig
+
+/** Menu de serveur (TeamsMenu) : réponse de /api/serveurs, chargée par plugins/config.ts */
+export interface Serveur { nom: string, hote: string }
+export interface Serveurs { liste: Serveur[], actif: string }

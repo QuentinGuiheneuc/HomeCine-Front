@@ -18,14 +18,8 @@ const samba = ref<SambaCompte | null>(null)
 const roots = ref<string[]>([])
 const busy = ref<string | null>(null) // clé d'action en cours
 
-// Le front passe par /proxy : seul WS_URL porte l'hôte du back-end (HOST_SERV)
-const hoteServeur = (() => {
-  try {
-    return new URL(appConfig.WS_URL).hostname
-  } catch {
-    return 'ip-serveur'
-  }
-})()
+// Le front passe par /proxy : seul WS_HOST porte l'hôte du back-end (serveur choisi, sinon HOST_SERV)
+const hoteServeur = appConfig.WS_HOST || 'ip-serveur'
 
 async function load() {
   pending.value = true

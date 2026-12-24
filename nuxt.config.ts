@@ -22,11 +22,12 @@ export default defineNuxtConfig({
       // URL HTTP utilisée par le client
       apiUrl: process.env.API_URL || '/proxy',
 
-      // WebSocket principal
-      wsBase: `ws://${process.env.HOST_SERV || '192.168.1.19'}:${process.env.PORT_WS || 8099}`,
+      // WebSocket : le navigateur va directement sur le back-end (hôte du serveur choisi, sinon celui-ci)
+      wsHost: process.env.HOST_SERV || '192.168.1.19',
+      wsPort: Number(process.env.PORT_WS || 8099),
 
-      // WebSocket broadcast
-      wsUrlBroadcast: `ws://${process.env.HOST_SERV || '192.168.1.19'}:${process.env.PORT_WS_BROADCAST || 9086}`
+      // WebSocket broadcast (découverte des devices)
+      wsPortBroadcast: Number(process.env.PORT_WS_BROADCAST || 9086)
     }
   },
 
