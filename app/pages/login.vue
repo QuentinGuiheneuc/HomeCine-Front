@@ -29,6 +29,10 @@
         </label>
       </div>
 
+      <div class="mt-4">
+        <TeamsMenu />
+      </div>
+
       <div
         v-if="errorMsg"
         class="mt-4 rounded-xl px-4 py-3 text-sm"

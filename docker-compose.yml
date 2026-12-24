@@ -13,6 +13,7 @@ services:
     image: homecine-front
     environment:
       HOST_SERV: ${HOST_SERV:-192.168.1.19}
+      SERVEURS: ${SERVEURS:-}
       PORT_SERV: ${PORT_SERV:-3007}
       PORT_WS: ${PORT_WS:-8099}
       PORT_WS_BROADCAST: ${PORT_WS_BROADCAST:-9086}

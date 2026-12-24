@@ -1,5 +1,6 @@
 export enum CookieName {
   TOKEN = 'TOKEN',
+  SERVEUR = 'SERVEUR',
   BROWSER = 'BROWSER'
 }
 
