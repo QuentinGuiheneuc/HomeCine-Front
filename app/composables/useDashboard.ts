@@ -14,19 +14,20 @@ const _useDashboard = () => {
   const saving = ref(false)
   const DeviceAddSlideover = ref(false)
 
-  defineShortcuts({
-    'g-h': () => router.push('/'),
-    'g-i': () => router.push('/inbox'),
-    'g-c': () => router.push('/customers'),
-    'g-s': () => router.push('/settings'),
-    'n':      () => isNotificationsSlideoverOpen.value = !isNotificationsSlideoverOpen.value,
-    's-d':    () => isDevicSpotifyeSlideoverOpen.value = !isDevicSpotifyeSlideoverOpen.value,
-    'd':      () => isDeviceSlideoverOpen.value        = !isDeviceSlideoverOpen.value,
-    'l':      () => isLecteurSlideoverOpen.value       = !isLecteurSlideoverOpen.value,
-    'q':      () => isQueueSlideoverOpen.value         = !isQueueSlideoverOpen.value,
-    'm':      () => menue.value                        = !menue.value,
-    'ctrl_d': () => DeviceAddSlideover.value           = !DeviceAddSlideover.value
-  })
+  // Raccourcis clavier : une seule liste, branchée ici et affichée dans Paramètres > Raccourcis.
+  const raccourcis: { touches: string, label: string, action: () => unknown }[] = [
+    { touches: 'g-h', label: 'Aller à Maison', action: () => router.push('/') },
+    { touches: 'g-i', label: 'Aller à Inbox', action: () => router.push('/inbox') },
+    { touches: 'g-s', label: 'Aller aux paramètres', action: () => router.push('/settings') },
+    { touches: 'n', label: 'Notifications', action: () => isNotificationsSlideoverOpen.value = !isNotificationsSlideoverOpen.value },
+    { touches: 's-d', label: 'Appareils Spotify', action: () => isDevicSpotifyeSlideoverOpen.value = !isDevicSpotifyeSlideoverOpen.value },
+    { touches: 'd', label: 'Appareils de sortie', action: () => isDeviceSlideoverOpen.value = !isDeviceSlideoverOpen.value },
+    { touches: 'l', label: 'Lecteurs', action: () => isLecteurSlideoverOpen.value = !isLecteurSlideoverOpen.value },
+    { touches: 'q', label: 'File d\'attente', action: () => isQueueSlideoverOpen.value = !isQueueSlideoverOpen.value },
+    { touches: 'm', label: 'Menu latéral (mobile)', action: () => menue.value = !menue.value },
+    { touches: 'ctrl_d', label: 'Ajouter un appareil', action: () => DeviceAddSlideover.value = !DeviceAddSlideover.value }
+  ]
+  defineShortcuts(Object.fromEntries(raccourcis.map(r => [r.touches, r.action])))
 
   watch(() => route.fullPath, () => {
     isNotificationsSlideoverOpen.value = false
@@ -59,7 +60,8 @@ const _useDashboard = () => {
     menue,
     activeDeviceKey,
     saving,
-    DeviceAddSlideover
+    DeviceAddSlideover,
+    raccourcis
   }
 }
 

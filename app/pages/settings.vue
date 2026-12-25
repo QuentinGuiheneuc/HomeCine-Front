@@ -7,6 +7,7 @@ const baseLinks: NavigationMenuItem[] = [
   { label: 'General',       icon: 'i-lucide-user',   to: '/settings', exact: true },
   { label: 'Notifications', icon: 'i-lucide-bell',   to: '/settings/notifications' },
   { label: 'Security',      icon: 'i-lucide-shield', to: '/settings/security' },
+  { label: 'Raccourcis', icon: 'i-lucide-keyboard', to: '/settings/raccourcis' },
 ]
 
 const adminLinks: NavigationMenuItem[] = [
