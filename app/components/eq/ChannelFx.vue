@@ -13,7 +13,7 @@ type Fx = Record<string, EqChannelFx>
 const fx = defineModel<Fx | undefined>('fx')
 const salle = defineModel<EqReverbRoom | undefined>('salle')
 const bypass = defineModel<EqFxNom[] | undefined>('bypass')
-defineProps<{ canaux: readonly string[] }>()
+const props = defineProps<{ canaux: readonly string[] }>()
 
 /** Une colonne par effet, dans l'ordre du tableau */
 type Effet = { k: EqFxNom, titre: string, nom: string } & (
@@ -32,6 +32,17 @@ const EFFETS: Effet[] = [
 ]
 
 const DEFAUT_SALLE: Required<EqReverbRoom> = { size: 0.5, damping: 0.5, predelay_ms: 0 }
+
+// Source stéréo étalée en multicanal : SL/BL rejouent FL, SR/BR rejouent FR. Sans décorrélation ni délai,
+// ces enceintes à distances différentes peuvent faire écho. Point de départ donné par HomeCine-Serv, à ajuster à l'oreille.
+const DEPART_SURROUND: Fx = {
+  SL: { decorrelation: 0.6, delay_ms: 10, gain_db: -3 },
+  SR: { decorrelation: 0.6, delay_ms: 10, gain_db: -3 },
+  BL: { decorrelation: 0.8, delay_ms: 15, gain_db: -4 },
+  BR: { decorrelation: 0.8, delay_ms: 15, gain_db: -4 }
+}
+const REGLES_DEPART: EqFxNom[] = ['decorrelation', 'delay_ms', 'gain_db']
+const surround = computed(() => props.canaux.filter(c => c in DEPART_SURROUND))
 
 /** `o` sans les entrées que `defaut` reconnaît */
 const sans = <T extends object>(o: object, defaut: (k: string, v: unknown) => boolean) =>
@@ -53,6 +64,20 @@ function basculer(l: EqFxNom[] | undefined, k: EqFxNom) {
   return r.length ? r : undefined
 }
 const coupeTous = (k: EqFxNom) => !!bypass.value?.includes(k)
+
+/** Pose les valeurs de départ sur les surrounds présents et réactive ce qui les couperait (réverb et le reste inchangés). */
+function departSurround() {
+  const actives = (l?: EqFxNom[]) => {
+    const r = l?.filter(k => !REGLES_DEPART.includes(k))
+    return r?.length ? r : undefined
+  }
+  const poses = surround.value.map(c => [c, sans<EqChannelFx>(
+    { ...fx.value?.[c], ...DEPART_SURROUND[c], bypass: actives(fx.value?.[c]?.bypass) },
+    (_, x) => x === undefined
+  )])
+  fx.value = { ...fx.value, ...Object.fromEntries(poses) }
+  bypass.value = actives(bypass.value)
+}
 /** Effet inactif sur le canal (coupé pour lui ou pour tous) ; sa valeur reste. */
 const coupe = (c: string, k: EqFxNom) => coupeTous(k) || !!fx.value?.[c]?.bypass?.includes(k)
 
@@ -70,8 +95,17 @@ const risqueEcretage = computed(() => Object.entries(fx.value ?? {}).some(([c, f
 
 <template>
   <div>
-    <div class="font-medium">
-      Effets par canal
+    <div class="flex items-center justify-between gap-2">
+      <span class="font-medium">Effets par canal</span>
+      <UButton
+        v-if="surround.length"
+        size="xs"
+        variant="soft"
+        icon="i-lucide-wand-sparkles"
+        label="Départ surround (source stéréo)"
+        :title="`Décorrélation, délai et gain de départ sur ${surround.join(', ')}`"
+        @click="departSurround"
+      />
     </div>
     <div class="text-xs text-dimmed mb-3">
       Après l'EQ, dans tous les lecteurs du profil. Délai : ~2,9 ms par mètre de distance en plus.
@@ -81,6 +115,10 @@ const risqueEcretage = computed(() => Object.entries(fx.value ?? {}).some(([c, f
     </div>
     <p v-if="soloActif" class="text-xs text-warning mb-2">
       Solo actif : seuls les canaux en solo sonnent.
+    </p>
+    <p v-if="surround.length && (coupeTous('decorrelation') || coupeTous('delay_ms'))" class="text-xs text-dimmed mb-2">
+      Décorrélation ou délai coupés : avec une source stéréo, {{ surround.join(', ') }} rejouent le son de l'avant
+      et des enceintes à distances différentes peuvent donner un léger écho. « Départ surround » pose des valeurs de départ.
     </p>
     <div v-if="canaux.length" class="overflow-x-auto">
       <table class="text-sm">
