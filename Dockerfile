@@ -31,6 +31,9 @@ ENV NODE_ENV=production \
 
 # .output est autonome : ni node_modules ni sources dans l'image finale.
 COPY --from=build --chown=node:node /app/.output ./.output
+# .data (serveurs ajoutés depuis le menu) : /app appartient à root, node ne pourrait
+# pas le créer ; un volume monté dessus (docker-compose.yml) reprend ce propriétaire.
+RUN mkdir .data && chown node:node .data
 
 USER node
 EXPOSE 3001

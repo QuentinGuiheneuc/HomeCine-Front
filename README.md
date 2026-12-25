@@ -98,7 +98,7 @@ Les réglages sont lus **au démarrage du conteneur**, dans `.env` ou à défaut
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `HOST_SERV` | `192.168.1.19` | Adresse du back-end HomeCine-Serv |
-| `SERVEURS` | — | Autres back-ends du menu de serveur : `Salon=192.168.1.19,Ciné=192.168.1.40:3007` (port omis = `PORT_SERV`). Ceux ajoutés par un admin depuis le menu vont dans `.data/kv/serveurs` (à monter en volume sous Docker) |
+| `SERVEURS` | — | Autres back-ends du menu de serveur : `Salon=192.168.1.19,Ciné=192.168.1.40:3007` (port omis = `PORT_SERV`). Ceux ajoutés par un admin depuis le menu vont dans `.data/kv/serveurs` (volume `donnees` du `docker-compose.yml` ; avec `docker run`, monter un volume sur `/app/.data`) |
 | `PORT_SERV` | `3007` | Port REST du back-end (relais `/proxy/**` et `/refresh`) |
 | `PORT_WS` | `8099` | Port WebSocket principal |
 | `PORT_WS_BROADCAST` | `9086` | Port WebSocket de découverte des devices |

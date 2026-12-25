@@ -20,4 +20,10 @@ services:
       PORT: ${PORT:-3001}
     ports:
       - "${PORT:-3001}:${PORT:-3001}"
+    volumes:
+      # serveurs ajoutés depuis le menu (.data/kv/serveurs) : gardés quand le conteneur est recréé
+      - donnees:/app/.data
     restart: unless-stopped
+
+volumes:
+  donnees:
