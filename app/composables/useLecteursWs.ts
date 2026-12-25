@@ -2,6 +2,7 @@ import { createSharedComposable } from '@vueuse/core'
 import type { LecteurState, HeartbeatEntry, QueueItem, RepeatMode } from '@/types/lecteur'
 import { wsProxyUrl } from '@/utils/ws'
 import { refreshAccessToken } from '@/src/lib/https'
+import { createWs } from './useWs'
 
 /**
  * useLecteursWs — états temps réel des lecteurs via WebSocket
@@ -31,8 +32,10 @@ function _useLecteursWs() {
   const likeById     = ref<Record<number, { sourceId?: string; like: boolean }>>({})
 
   // URL en fonction : recalculée à chaque (re)connexion, pour repartir avec
-  // le token frais après un refresh (le token voyage en ?token=)
-  const { status: wsStatus, error: wsError, connect, send, on } = useWs(
+  // le token frais après un refresh (le token voyage en ?token=).
+  // createWs et non useWs : son onUnmounted visait le premier composant appelant, dont le démontage
+  // (ex. quitter /musique) coupait le socket de toute l'app ; on ferme au départ du dernier abonné.
+  const { status: wsStatus, error: wsError, connect, disconnect, send, on } = createWs(
     () => wsProxyUrl('lecteur-live'),
     {
       reconnect: true,
@@ -42,6 +45,7 @@ function _useLecteursWs() {
       }
     }
   )
+  onScopeDispose(disconnect)
 
   /* ── Auth socket : Lecteur.AuthError → /refresh → Lecteur.Auth ─────────── */
   let authRetries = 0
