@@ -7,6 +7,8 @@ import {
   apiCellsToBands,
   bandsToApiCells,
   computeEqCurveWebAudio,
+  apiTypeToUi,
+  estPlage,
   type UiBand
 } from "~/utils/eqTools"
 
@@ -77,6 +79,15 @@ async function fetchEq() {
 async function postEqPreset() {
   const p = selectedPreset.value
   if (!p?.eq) return
+
+  // POST /eq/q ne vérifie pas les bandes : une plage « de » ≥ « à » y passerait sans rien faire
+  const plagesVides = Object.entries(p.eq.eqListe ?? {})
+    .filter(([, cells]) => cells.some(c => estPlage(apiTypeToUi(Number(c['@EQtype']))) && !(Number(c['@freq']) < Number(c['@freq2']))))
+    .map(([ch]) => ch)
+  if (plagesVides.length) {
+    toast.add({ title: 'Plage invalide', description: `« De » doit être plus bas que « À » : ${plagesVides.join(', ')}`, color: 'error' })
+    return
+  }
 
   /* configLayouts entier : le fichier de bandes garde la copie des réglages
      (gains, channel_song…) ; la config du profil fait foi, d'où la fusion */
@@ -219,7 +230,7 @@ function toggleBand(cell: number, v: boolean) {
   const b = bands.value.find(x => x.cell === cell)
   if (!b) return
   b.enabled = v
-  if (v && (!b.freq || b.freq < 20)) b.freq = 1000
+  if (v && !estPlage(b.type) && (!b.freq || b.freq < 20)) b.freq = 1000
 }
 
 function resetChannel() {
@@ -237,9 +248,10 @@ function addBand(type: UiBand["type"]) {
     cell,
     enabled: true,
     type,
-    freq: type === "highpass" ? 80 : type === "lowpass" ? 12000 : type === "lowshelf" ? 80 : type === "highshelf" ? 10000 : 1000,
+    freq: type === "highpass" ? 80 : type === "lowpass" ? 12000 : type === "lowshelf" ? 80 : type === "highshelf" ? 10000 : type === 'rangegain' ? 0 : type === 'bandpass' ? 20 : 1000,
+    freq2: type === 'rangegain' ? 60 : 20000,
     q: 0.9,
-    gainDb: type === "lowshelf" ? 1.5 : type === "highshelf" ? 1.0 : 0
+    gainDb: type === "lowshelf" || type === 'rangegain' ? 1.5 : type === "highshelf" ? 1.0 : 0
   })
 }
 
@@ -418,6 +430,22 @@ watch([eqCurve, dbRange], scheduleDraw)
               <UButton size="sm" color="neutral" variant="soft" @click="addBand('peaking')">+ Peaking</UButton>
               <UButton size="sm" color="neutral" variant="soft" @click="addBand('highshelf')">+ HighShelf</UButton>
               <UButton size="sm" color="neutral" variant="soft" @click="addBand('lowpass')">+ LPF</UButton>
+              <UButton
+                size="sm"
+                color="neutral"
+                variant="soft"
+                @click="addBand('rangegain')"
+              >
+                + Plage gain
+              </UButton>
+              <UButton
+                size="sm"
+                color="neutral"
+                variant="soft"
+                @click="addBand('bandpass')"
+              >
+                + Passe-bande
+              </UButton>
             </div>
           </div>
 
@@ -461,12 +489,45 @@ watch([eqCurve, dbRange], scheduleDraw)
                     { label: 'Low shelf', value: 'lowshelf' },
                     { label: 'High shelf', value: 'highshelf' },
                     { label: 'HPF', value: 'highpass' },
-                    { label: 'LPF', value: 'lowpass' }
+                    { label: 'LPF', value: 'lowpass' },
+                    { label: 'Plage gain', value: 'rangegain' },
+                    { label: 'Passe-bande', value: 'bandpass' }
                   ]"
                 />
               </div>
 
-              <div class="m-0">
+              <div v-if="estPlage(b.type)" class="m-0">
+                <div class="space-y-2">
+                  <div>
+                    <div class="text-sm text-dimmed mb-1">
+                      De (Hz)
+                    </div>
+                    <UInput
+                      v-model.number="b.freq"
+                      type="number"
+                      :min="0"
+                      :max="20000"
+                    />
+                  </div>
+                  <div>
+                    <div class="text-sm text-dimmed mb-1">
+                      À (Hz)
+                    </div>
+                    <UInput
+                      v-model.number="b.freq2"
+                      type="number"
+                      :min="0"
+                      :max="20000"
+                      :color="b.freq < b.freq2 ? 'primary' : 'error'"
+                      :highlight="!(b.freq < b.freq2)"
+                    />
+                  </div>
+                </div>
+                <div class="text-xs text-dimmed mt-1">
+                  0 = tout en bas · 20000 = tout en haut
+                </div>
+              </div>
+              <div v-else class="m-0">
                 <div class="flex items-center justify-between">
                   <div class="text-sm text-dimmed">Freq</div>
                   <UBadge variant="subtle">{{ b.freq }} Hz</UBadge>
@@ -479,7 +540,7 @@ watch([eqCurve, dbRange], scheduleDraw)
                 />
               </div>
 
-              <div class="m-0">
+              <div v-if="!estPlage(b.type)" class="m-0">
                 <div class="flex items-center justify-between">
                   <div class="text-sm text-dimmed">Q / S</div>
                   <UBadge variant="subtle">{{ b.q.toFixed(2) }}</UBadge>
@@ -500,7 +561,7 @@ watch([eqCurve, dbRange], scheduleDraw)
                 <input
                   type="range" min="-38" max="18" step="0.1"
                   class="w-full accent-current h-1.5 range-primary-0"
-                  :disabled="b.type === 'highpass' || b.type === 'lowpass'"
+                  :disabled="b.type === 'highpass' || b.type === 'lowpass' || b.type === 'bandpass'"
                   :value="b.gainDb"
                   @input="b.gainDb = Number(($event.target as HTMLInputElement).value)"
                 />
