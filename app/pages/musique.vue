@@ -8,7 +8,7 @@ import ItemArtist     from '@/components/spotify/components/ItemArtist.vue'
 import DbPlaylistDetail from '@/components/spotify/components/DbPlaylistDetail.vue'
 import SavedDetail from '@/components/spotify/components/SavedDetail.vue'
 import TrackListView from '@/components/spotify/components/TrackListView.vue'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, until } from '@vueuse/core'
 import {
   getDbPlaylists, createDbPlaylist, addDbPlaylistTrack, playDbPlaylist, importDbPlaylist, type DbPlaylist
 } from '@/src/api/dbPlaylists'
@@ -24,7 +24,7 @@ import {
 import {
   mapPlaylistDetail, mapAlbumDetail, mapArtistDetail, mapArtistAlbum, mapTrack
 } from '@/components/spotify/composable/useLibraryMappers'
-import { getLecteurs, type Lecteur } from '@/src/api/lecteur'
+import { getLecteurs, startLecteur, type Lecteur } from '@/src/api/lecteur'
 import {
   getGenres, getGenreTracks, createGenre, updateGenre, deleteGenre as apiDeleteGenre,
   addGenreTrack, removeGenreTrack, type Genre
@@ -798,9 +798,14 @@ async function confirmPlay(lecteurId: number) {
   // le lecteur redémarre s'il passe sur le compte de qui lance la musique (docs/comptes.md)
   const attente = setTimeout(() => toast.add({
     id: 'lecture-attente', title: 'Lancement…', icon: 'i-lucide-loader',
-    description: 'Le lecteur passe sur votre compte : jusqu\'à 15 s pour Spotify.', duration: 20000
+    description: 'Le lecteur démarre ou passe sur votre compte : jusqu\'à 15 s pour Spotify.', duration: 20000
   }), 1500)
   try {
+    // lecteur arrêté : le serveur refuse la musique ; le démarrer, puis attendre `alive` (le serveur attend ensuite Spotify)
+    if (lecteursWs.lecteursById.value[lecteurId]?.alive === false) {
+      await startLecteur(lecteurId)
+      await until(() => lecteursWs.lecteursById.value[lecteurId]?.alive).toBe(true, { timeout: 20000 })
+    }
     if (p.run) await p.run(lecteurId)
     else await play({ source: p.source, type: p.type, id: p.id, uri: p.uri, lecteurId })
     toast.add({ title: 'Lecture lancée', description: p.title, color: 'success', icon: 'i-lucide-play' })

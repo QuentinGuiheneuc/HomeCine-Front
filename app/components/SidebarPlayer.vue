@@ -11,6 +11,8 @@ const lecteur = useActiveLecteur()
 // valeurs simples : le heartbeat (~1 s) remplace l'objet lecteur, la vue repliée ne se redessine que si elles changent
 const id = computed(() => lecteur.value?.id)
 const playing = computed(() => !!lecteur.value?.playing)
+// lecteur arrêté : le serveur refuse ses commandes (« ce lecteur est arrêté »)
+const alive = computed(() => !!lecteur.value?.alive)
 const track = computed(() => lecteur.value?.track ?? null)
 // position et durée viennent du heartbeat, comme dans lecture.vue ; barre affichée seulement si duree
 const duree = computed(() => track.value?.duration_ms ?? lecteur.value?.temp?.duration_ms ?? 0)
@@ -50,6 +52,7 @@ const duree = computed(() => track.value?.duration_ms ?? lecteur.value?.temp?.du
         color="neutral"
         variant="ghost"
         aria-label="Piste précédente"
+        :disabled="!alive"
         @click="ws.prev(id)"
       />
       <UButton
@@ -59,6 +62,7 @@ const duree = computed(() => track.value?.duration_ms ?? lecteur.value?.temp?.du
         class="rounded-full"
         :aria-label="playing ? 'Pause' : 'Lecture'"
         :loading="ws.enAttente(id)"
+        :disabled="!alive"
         @click="ws.togglePlayPause(id)"
       />
       <UButton
@@ -68,6 +72,7 @@ const duree = computed(() => track.value?.duration_ms ?? lecteur.value?.temp?.du
         color="neutral"
         variant="ghost"
         aria-label="Piste suivante"
+        :disabled="!alive"
         @click="ws.next(id)"
       />
     </div>

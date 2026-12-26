@@ -136,9 +136,10 @@ function iconForType(type: string) {
               <input
                 type="range" min="0" max="100"
                 :value="getVolume(l.id)"
+                :disabled="!l.alive"
                 class="w-full accent-current h-1.5 range-primary-0"
                 @input="setVolume(l.id, ($event.target as HTMLInputElement).valueAsNumber)"
-                @wheel.prevent="onWheelVolume(l.id, $event)"
+                @wheel.prevent="l.alive && onWheelVolume(l.id, $event)"
               />
               <span class="text-xs tabular-nums w-10 text-right">{{ getVolume(l.id) }}%</span>
             </div>

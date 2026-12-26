@@ -351,15 +351,18 @@ onMounted(() => {
             size="lg" square
             @click="isLecteurSlideoverOpen = true"
           />
-          <div class="flex items-center gap-2" @wheel.prevent="onWheelVolume">
+          <!-- lecteur arrêté : le serveur refuse ses commandes, comme précédent / lecture / suivant -->
+          <div class="flex items-center gap-2" @wheel.prevent="activeLecteur?.alive && onWheelVolume($event)">
             <UButton
               variant="ghost" color="neutral"
               :icon="volumeIcon"
               size="lg" square
+              :disabled="!activeLecteur?.alive"
               @click="toggleMute"
             />
             <input
               type="range" min="0" max="100" :value="volume"
+              :disabled="!activeLecteur?.alive"
               class="w-24 xl:w-32 accent-current h-2 range-primary-0"
               @input="setVolume(($event.target as HTMLInputElement).valueAsNumber)"
             />
