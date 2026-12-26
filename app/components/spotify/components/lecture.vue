@@ -158,6 +158,9 @@ function cycleRepeat()   { ws.cycleRepeat(activeLecteur.value?.id) }
 
 /* ── Actions ────────────────────────────────────────────────────────────── */
 
+/* ▶ Spotify : le lecteur peut redémarrer sur le compte de qui appuie (~15 s) */
+const enAttente = computed(() => ws.enAttente(activeLecteur.value?.id))
+
 function togglePlay() {
   const l = activeLecteur.value
   if (!l) return
@@ -303,10 +306,14 @@ onMounted(() => {
             />
             <UButton
               size="xl" square class="rounded-full h-12 w-12 justify-center items-center"
-              :disabled="!activeLecteur?.alive"
+              :disabled="!activeLecteur?.alive || enAttente"
               @click="togglePlay"
             >
-              <UIcon :name="!activeLecteur?.paused ? 'i-lucide-pause' : 'i-lucide-play'" class="w-6 h-6" />
+              <UIcon
+                :name="enAttente ? 'i-lucide-loader-circle' : !activeLecteur?.paused ? 'i-lucide-pause' : 'i-lucide-play'"
+                class="w-6 h-6"
+                :class="{ 'animate-spin': enAttente }"
+              />
             </UButton>
             <UButton
               variant="ghost" color="neutral" icon="i-lucide-skip-forward" size="sm" square
@@ -372,8 +379,18 @@ onMounted(() => {
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <UButton variant="ghost" color="neutral" icon="i-lucide-skip-back"    size="sm" square @click="prev" />
-          <UButton size="lg" square class="rounded-full h-11 w-11 justify-center items-center" @click="togglePlay">
-            <UIcon :name="isPlaying ? 'i-lucide-pause' : 'i-lucide-play'" class="w-5 h-5" />
+          <UButton
+            size="lg"
+            square
+            class="rounded-full h-11 w-11 justify-center items-center"
+            :disabled="enAttente"
+            @click="togglePlay"
+          >
+            <UIcon
+              :name="enAttente ? 'i-lucide-loader-circle' : isPlaying ? 'i-lucide-pause' : 'i-lucide-play'"
+              class="w-5 h-5"
+              :class="{ 'animate-spin': enAttente }"
+            />
           </UButton>
           <UButton variant="ghost" color="neutral" icon="i-lucide-skip-forward" size="sm" square @click="next" />
         </div>

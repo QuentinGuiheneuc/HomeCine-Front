@@ -30,6 +30,8 @@ function _useLecteursWs() {
   const lecteursById = ref<Record<number, LecteurState>>({})
   const queuesById   = ref<Record<number, QueueItem[]>>({})
   const likeById     = ref<Record<number, { sourceId?: string; like: boolean }>>({})
+  /** Lecteurs Spotify après ▶ : il redémarre s'il change de compte (~15 s), jusqu'à un Lecteur.Update qui joue ou un Lecteur.Error (docs/comptes.md) */
+  const attente = ref(new Set<number>())
 
   // URL en fonction : recalculée à chaque (re)connexion, pour repartir avec
   // le token frais après un refresh (le token voyage en ?token=).
@@ -98,6 +100,8 @@ function _useLecteursWs() {
       case 'Lecteur.Update': {
         if (typeof msg.id !== 'number' || !msg.data) break
         const data = msg.data as LecteurState
+        // pas au premier Update : le redémarrage en envoie lui-même (alive=false, puis playing=false)
+        if (data.playing) attente.value.delete(msg.id)
         lecteursById.value = { ...lecteursById.value, [msg.id]: data }
         if (Array.isArray(data.queue)) queuesById.value = { ...queuesById.value, [msg.id]: data.queue }
         break
@@ -148,6 +152,7 @@ function _useLecteursWs() {
       }
 
       case 'Lecteur.Error': {
+        if (typeof msg.id === 'number') attente.value.delete(msg.id)
         toast.add({
           title: `Erreur lecteur${msg.id != null ? ` #${msg.id}` : ''}`,
           // `librairie` : refus d'une librairie qu'un admin a coupée à ce compte (SetQueue, AddToQueue, Play, Download)
@@ -189,6 +194,8 @@ function _useLecteursWs() {
     lecteurs,
     connect,
     cmd,
+    /** ▶ envoyé, le lecteur ne joue pas encore */
+    enAttente: (id: number | null | undefined) => id != null && attente.value.has(id),
 
     getState:       ()                                              => cmd('Lecteur.GetState'),
     getQueue:  (id: number | null | undefined)                 => withId('Lecteur.GetQueue',  id),
@@ -247,7 +254,14 @@ function _useLecteursWs() {
         return false
       }
       // withId('Lecteur.TogglePlayPause', id)
-      return cmd('Lecteur.TogglePlayPause', { id })
+      const l = lecteursById.value[id]
+      const ok = cmd('Lecteur.TogglePlayPause', { id })
+      if (ok && l?.type === 'spotify' && !l.playing) {
+        attente.value.add(id)
+        // shortcut: sans réponse du lecteur, l'attente tombe d'elle-même ; un 2e ▶ dans les 20 s la lève plus tôt
+        setTimeout(() => attente.value.delete(id), 20000)
+      }
+      return ok
     }
   }
 }

@@ -58,6 +58,7 @@ const duree = computed(() => track.value?.duration_ms ?? lecteur.value?.temp?.du
         square
         class="rounded-full"
         :aria-label="playing ? 'Pause' : 'Lecture'"
+        :loading="ws.enAttente(id)"
         @click="ws.togglePlayPause(id)"
       />
       <UButton

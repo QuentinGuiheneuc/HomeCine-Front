@@ -273,7 +273,14 @@ const shortcuts = [
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-1">
                   <UButton icon="i-lucide-skip-back" size="xs" color="neutral" variant="ghost" square @click="ws.prev(l.id)" />
-                  <UButton :icon="l.playing ? 'i-lucide-pause' : 'i-lucide-play'" size="sm" color="primary" square @click="ws.togglePlayPause(l.id)" />
+                  <UButton
+                    :icon="l.playing ? 'i-lucide-pause' : 'i-lucide-play'"
+                    size="sm"
+                    color="primary"
+                    square
+                    :loading="ws.enAttente(l.id)"
+                    @click="ws.togglePlayPause(l.id)"
+                  />
                   <UButton icon="i-lucide-skip-forward" size="xs" color="neutral" variant="ghost" square @click="ws.next(l.id)" />
                 </div>
                 <UBadge :color="l.playing ? 'success' : 'neutral'" variant="subtle" size="xs">
