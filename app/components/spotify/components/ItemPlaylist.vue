@@ -125,6 +125,8 @@ function onHeaderPlay() {
 }
 
 function onRowPlay(idx: number) {
+  // piste d'une librairie coupée à ce compte : grisée, ne se lance pas (le serveur la refuserait)
+  if (src(rows.value[idx]).playable === false) return
   if (isLiked.value) {
     // Titres likés -> collection
     return playLikedContext(idx)
@@ -205,6 +207,7 @@ function onRowPlay(idx: number) {
         v-for="(t, idx) in rows"
         :key="t.id"
         class="group grid grid-cols-[2rem_2rem_1fr_1fr_5.5rem] gap-x-3 items-center px-2 py-1.5 hover:bg-elevated/40 rounded cursor-default"
+        :class="{ 'opacity-40': src(t).playable === false }"
         @dblclick="onRowPlay(idx)"
       >
         <!-- Numéro / bouton play / indicateur -->

@@ -40,6 +40,7 @@ export interface LibraryTrack {
   duration_ms?: number | null
   lecteurId?:   number
   like?:        boolean       // titre aimé (renvoyé par search/tracks/db-playlists)
+  playable?: boolean // false : librairie coupée à ce compte (piste d'une playlist maison ou d'un genre)
   [k: string]:  any
 }
 

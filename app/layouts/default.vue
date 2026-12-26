@@ -11,7 +11,7 @@ import type { Droit } from '@/src/api/admin'
 
 const { menue } = useDashboard()
 const { isAuthenticated } = useAuth()
-const { peut } = useCurrentUser()
+const { peut, librairiesCoupees } = useCurrentUser()
 const { isEnabled: isProtocolEnabled } = useProtocols()
 const open = menue
 
@@ -170,7 +170,8 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     <template v-if="isAuthenticated">
       <NotificationsSlideover />
       <DeviceSlideover />
-      <DeviceSpotifySlideover />
+      <!-- tout /spotify répond 403 quand un admin a coupé Spotify à ce compte -->
+      <DeviceSpotifySlideover v-if="!librairiesCoupees.includes('spotify')" />
       <DeviceAddSlideover />
       <LecteurSlideover />
       <LecteurQueueSlideover />

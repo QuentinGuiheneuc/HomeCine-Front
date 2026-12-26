@@ -36,13 +36,18 @@ const _useCurrentUser = () => {
   // Lus dans GET /user et pas dans le jeton : un admin les change sans reconnexion.
   // null : pas encore lus, ou serveur d'avant les droits (alors seul isAdmin compte).
   const droits = ref<Droit[] | null>(null)
+  /** Librairies qu'un admin a coupées à ce compte (ou à ce jeton) ; [] : toutes ouvertes */
+  const librairiesCoupees = ref<string[]>([])
   const nuxtApp = useNuxtApp()
-  let lecture: Promise<Droit[] | null> | null = null
-  /** Ceux que dit le serveur, sans attendre `droits` (le middleware passe avant l'hydratation) */
+  let lecture: Promise<{ droits: Droit[] | null, coupees: string[] } | null> | null = null
+  /** Ce que dit le serveur, sans attendre `droits` (le middleware passe avant l'hydratation) */
   function chargerDroits() {
     if (!token.value) return Promise.resolve(null)
     lecture ??= GetUserProfile()
-      .then(u => (Array.isArray(u?.droits) ? u.droits as Droit[] : null))
+      .then(u => ({
+        droits: Array.isArray(u?.droits) ? u.droits as Droit[] : null,
+        coupees: Array.isArray(u?.librairies_coupees) ? u.librairies_coupees as string[] : []
+      }))
       .catch(() => {
         lecture = null
         return null
@@ -50,15 +55,16 @@ const _useCurrentUser = () => {
     return lecture
   }
   if (import.meta.client) {
-    watch(token, (t) => {
+    watch(token, () => {
       lecture = null
-      if (!t) droits.value = null
-      else void chargerDroits().then((d) => {
+      void chargerDroits().then((p) => {
+        const poser = () => {
+          droits.value = p?.droits ?? null
+          librairiesCoupees.value = p?.coupees ?? []
+        }
         // pas pendant l'hydratation : le HTML du serveur, rendu sans droits, doit correspondre au premier rendu
-        if (!nuxtApp.isHydrating) droits.value = d
-        else nuxtApp.hooks.hookOnce('app:suspense:resolve', () => {
-          droits.value = d
-        })
+        if (nuxtApp.isHydrating) nuxtApp.hooks.hookOnce('app:suspense:resolve', poser)
+        else poser()
       })
     }, { immediate: true })
   }
@@ -66,7 +72,7 @@ const _useCurrentUser = () => {
   /** Admin, ou l'un de ces droits ; sans droit, admin seulement (comme droit() du serveur) */
   const peut = (...d: Droit[]) => isAdmin.value || d.some(x => droits.value?.includes(x))
 
-  return { user, isAdmin, token, droits, peut, chargerDroits }
+  return { user, isAdmin, token, droits, librairiesCoupees, peut, chargerDroits }
 }
 
 export const useCurrentUser = createSharedComposable(_useCurrentUser)

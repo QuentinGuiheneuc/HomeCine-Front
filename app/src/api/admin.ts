@@ -19,6 +19,15 @@ export interface JetonLongueDuree {
   droits: Droit[]
   /** ceux de son compte : un jeton n'en a jamais d'autres */
   droits_compte: Droit[]
+  /** librairies coupées à ce jeton (absent d'un serveur d'avant) */
+  librairies_coupees?: string[]
+  /** coupées à son compte : le jeton les perd aussi */
+  librairies_coupees_compte?: string[]
+}
+
+export interface LibrairieInfo {
+  id: string
+  label: string
 }
 
 export async function getDroits(): Promise<DroitInfo[]> {
@@ -38,6 +47,20 @@ export async function getJetons(): Promise<JetonLongueDuree[]> {
 /** 400 { error, manquants } si le compte n'a pas l'un de ces droits */
 export async function putDroitsJeton(id: number, droits: Droit[]): Promise<Droit[]> {
   return (await http.put(`/admin/tokens/${id}/droits`, { droits })).data.droits
+}
+
+/** Librairies qu'un admin peut couper (fileplayer, spotify, deezer…) */
+export async function getLibrairies(): Promise<LibrairieInfo[]> {
+  return (await http.get('/admin/librairies')).data
+}
+
+/** `coupees` : les librairies DÉSACTIVÉES ; remplace toute la liste, [] rouvre tout */
+export async function putLibrairiesCompte(userId: number, coupees: string[]): Promise<string[]> {
+  return (await http.put(`/admin/users/${userId}/librairies`, { coupees })).data.librairies_coupees
+}
+
+export async function putLibrairiesJeton(id: number, coupees: string[]): Promise<string[]> {
+  return (await http.put(`/admin/tokens/${id}/librairies`, { coupees })).data.librairies_coupees
 }
 
 export interface BrowserSession {

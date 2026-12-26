@@ -2,7 +2,10 @@
 import { h, resolveComponent, ref, computed, onMounted } from 'vue'
 import type { AxiosError } from 'axios'
 import http from '@/src/lib/https'
-import { getDroits, getJetons, putDroitsCompte, putDroitsJeton, type Droit, type DroitInfo, type JetonLongueDuree } from '@/src/api/admin'
+import {
+  getDroits, getJetons, getLibrairies, putDroitsCompte, putDroitsJeton, putLibrairiesCompte, putLibrairiesJeton,
+  type Droit, type DroitInfo, type JetonLongueDuree, type LibrairieInfo
+} from '@/src/api/admin'
 
 definePageMeta({ middleware: 'admin' })
 
@@ -21,19 +24,45 @@ const isOpen = ref(false)
 const isRevokeOpen = ref(false)
 const revokeUser   = ref<any>(null)
 
-const emptyForm = () => ({ id: null as number | null, name: '', email: '', type: 'user', password: '', droits: [] as Droit[] })
+const emptyForm = () => ({ id: null as number | null, name: '', email: '', type: 'user', password: '', droits: [] as Droit[], coupees: [] as string[] })
 const form = ref(emptyForm())
 const isEditing = computed(() => form.value.id != null)
 
 /* ── Droits (HomeCine-Serv docs/droits.md) : null tant que le serveur ne les connaît pas ── */
 const catalogue = ref<DroitInfo[] | null>(null)
 const jetons = ref<JetonLongueDuree[] | null>(null)
+const librairies = ref<LibrairieInfo[] | null>(null)
 const jetonBusy = ref<number | null>(null)
 
 async function loadDroits() {
-  const [c, j] = await Promise.all([getDroits().catch(() => null), getJetons().catch(() => null)])
+  const [c, j, l] = await Promise.all([
+    getDroits().catch(() => null),
+    getJetons().catch(() => null),
+    getLibrairies().catch(() => null)
+  ])
   catalogue.value = c
   jetons.value = j
+  librairies.value = l
+}
+
+/** Interrupteur allumé = librairie ouverte ; l'éteindre l'ajoute à la liste des coupées */
+const basculerLibrairie = (coupees: string[], id: string, allume: boolean) =>
+  allume ? coupees.filter(x => x !== id) : [...coupees, id]
+
+function allumerCompte(id: string, allume: boolean) {
+  form.value.coupees = basculerLibrairie(form.value.coupees, id, allume)
+}
+
+/** Enregistré dès l'interrupteur basculé */
+async function allumerJeton(j: JetonLongueDuree, id: string, allume: boolean) {
+  jetonBusy.value = j.id
+  try {
+    j.librairies_coupees = await putLibrairiesJeton(j.id, basculerLibrairie(j.librairies_coupees ?? [], id, allume))
+  } catch {
+    toast.add({ title: 'Librairies du jeton non enregistrées', color: 'error' })
+  } finally {
+    jetonBusy.value = null
+  }
 }
 
 /** Nouvelle liste, ou null si l'admin renonce : `lecteurs`, `maj` et `systeme` exécutent du code sur le serveur */
@@ -119,7 +148,8 @@ function openEdit(user: any) {
     email: user.email,
     type: user.type,
     password: '',
-    droits: [...(user.droits ?? [])]
+    droits: [...(user.droits ?? [])],
+    coupees: [...(user.librairies_coupees ?? [])]
   }
 
   isOpen.value = true
@@ -138,6 +168,8 @@ async function saveUser() {
       })
       // `droits` remplace toute la liste ; un admin les a tous, rien à envoyer pour lui
       if (catalogue.value && form.value.type !== 'admin') await putDroitsCompte(form.value.id!, form.value.droits)
+      // rien ne se coupe à un admin
+      if (librairies.value && form.value.type !== 'admin') await putLibrairiesCompte(form.value.id!, form.value.coupees)
 
       toast.add({
         title: 'User updated',
@@ -404,13 +436,28 @@ const columns = [
               @update:model-value="(v) => cocherJeton(j, d, v === true)"
             />
           </div>
+          <div
+            v-if="librairies"
+            class="flex flex-wrap gap-x-4 gap-y-1"
+          >
+            <USwitch
+              v-for="l in librairies"
+              :key="l.id"
+              size="sm"
+              :label="l.label"
+              :model-value="!j.librairies_coupees_compte?.includes(l.id) && !j.librairies_coupees?.includes(l.id)"
+              :disabled="j.librairies_coupees_compte?.includes(l.id) || jetonBusy === j.id"
+              @update:model-value="(v) => allumerJeton(j, l.id, v === true)"
+            />
+          </div>
         </div>
       </UPageCard>
     </template>
 
     <UModal v-model:open="isOpen">
       <template #content>
-        <div class="p-6 space-y-6">
+        <!-- défile : UModal coupe ce qui dépasse l'écran (droits et librairies passaient dessous, bouton compris) -->
+        <div class="p-6 space-y-6 overflow-y-auto min-h-0">
           <!-- HEADER -->
           <div class="flex items-start justify-between">
             <div>
@@ -565,6 +612,33 @@ const columns = [
                 :model-value="form.type === 'admin' || form.droits.includes(d.id)"
                 :disabled="form.type === 'admin'"
                 @update:model-value="(v) => cocherCompte(d, v === true)"
+              />
+            </div>
+          </div>
+
+          <!-- LIBRAIRIES (docs/droits.md du serveur) : allumée = accessible -->
+          <div
+            v-if="librairies && isEditing"
+            class="space-y-4"
+          >
+            <div class="border-b border-default pb-2">
+              <h3 class="font-semibold text-base">
+                Librairies
+              </h3>
+
+              <p class="text-sm text-muted">
+                Éteinte : ce compte et ses jetons ne la voient plus. Rien ne se coupe à un admin. Pour couper un service à tout le monde : « Activé » dans les clés d'application.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <USwitch
+                v-for="l in librairies"
+                :key="l.id"
+                :label="l.label"
+                :model-value="form.type === 'admin' || !form.coupees.includes(l.id)"
+                :disabled="form.type === 'admin'"
+                @update:model-value="(v) => allumerCompte(l.id, v === true)"
               />
             </div>
           </div>

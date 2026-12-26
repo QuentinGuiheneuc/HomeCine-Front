@@ -8,6 +8,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // les droits se lisent par axios, dans le navigateur : le middleware y repasse au chargement
   if (droits.length && import.meta.server) return
   const { isAdmin, chargerDroits } = useCurrentUser()
-  const accordes = droits.length ? await chargerDroits() : null
+  const accordes = droits.length ? (await chargerDroits())?.droits : null
   if (!isAdmin.value && !droits.some(d => accordes?.includes(d))) return navigateTo('/settings')
 })

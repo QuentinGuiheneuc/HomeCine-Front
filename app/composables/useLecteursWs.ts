@@ -150,7 +150,8 @@ function _useLecteursWs() {
       case 'Lecteur.Error': {
         toast.add({
           title: `Erreur lecteur${msg.id != null ? ` #${msg.id}` : ''}`,
-          description: msg.error || 'Erreur inconnue',
+          // `librairie` : refus d'une librairie qu'un admin a coupée à ce compte (SetQueue, AddToQueue, Play, Download)
+          description: msg.librairie ? `${msg.error} : ${msg.librairie}` : (msg.error || 'Erreur inconnue'),
           color: 'error'
         })
         break

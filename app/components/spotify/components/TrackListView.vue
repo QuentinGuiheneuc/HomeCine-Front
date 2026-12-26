@@ -43,6 +43,11 @@ const hasFileplayer = computed(() => props.tracks.some(isFp))
 // enrichissement (candidats, recherche, écriture, renommage) : droit `bibliotheque` côté serveur (403 sinon)
 const { peut } = useCurrentUser()
 
+/** Une piste d'une librairie coupée à ce compte reste affichée, grisée, mais ne se lance pas */
+function jouer(t: LibraryTrack) {
+  if (t.playable !== false) emit('play-track', t)
+}
+
 /* Scroll infini : un capteur en bas déclenche le chargement de la page suivante */
 const sentinel = ref<HTMLElement | null>(null)
 useIntersectionObserver(sentinel, ([entry]) => {
@@ -124,12 +129,13 @@ function onDelete() {
           v-for="(t, i) in props.tracks"
           :key="((t as any).sourceId ?? (t as any).id ?? t.uri ?? i) + '-' + i"
           class="group flex items-center gap-3 px-2 py-1.5 rounded hover:bg-elevated/40"
-          @dblclick="emit('play-track', t)"
+          :class="{ 'opacity-40': t.playable === false }"
+          @dblclick="jouer(t)"
         >
           <div class="w-5 flex items-center justify-end shrink-0">
             <UIcon v-if="isNowPlaying(t, props.currentKey)" name="i-lucide-audio-lines" class="size-4 text-primary animate-pulse group-hover:hidden" />
             <span v-else class="text-xs text-dimmed tabular-nums group-hover:hidden">{{ i + 1 }}</span>
-            <UButton icon="i-lucide-play" size="2xs" variant="ghost" color="neutral" class="hidden group-hover:flex" @click.stop="emit('play-track', t)" />
+            <UButton icon="i-lucide-play" size="2xs" variant="ghost" color="neutral" class="hidden group-hover:flex" @click.stop="jouer(t)" />
           </div>
           <img v-if="coverOf(t)" :src="coverOf(t)!" class="h-9 w-9 rounded object-cover shrink-0" alt="" />
           <div v-else class="h-9 w-9 rounded bg-elevated flex items-center justify-center shrink-0"><UIcon name="i-lucide-music" class="size-4 text-dimmed" /></div>
