@@ -21,8 +21,8 @@ import {
 } from '@/src/api/library'
 import { useProtocols, type ProtocolView } from '@/composables/useProtocols'
 
-// clés et comptes : droit `cles` ; dossiers racines : `bibliotheque` ; tous les tokens Spotify : admin
-definePageMeta({ middleware: 'admin', droit: ['cles', 'bibliotheque'] })
+// clés et comptes : droit `cles` ; dossiers racines : `bibliotheque` ; services : `systeme` ; tous les tokens Spotify : admin
+definePageMeta({ middleware: 'admin', droit: ['cles', 'bibliotheque', 'systeme'] })
 const { isAdmin, peut } = useCurrentUser()
 
 const toast   = useToast()
@@ -779,7 +779,7 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
           </div>
           <USwitch
             :model-value="p.enabled"
-            :disabled="!p.available || protocolBusy === p.name"
+            :disabled="!p.available || protocolBusy === p.name || !peut('systeme')"
             @update:model-value="(v) => toggleProtocol(p, v)"
           />
         </div>

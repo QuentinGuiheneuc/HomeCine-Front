@@ -3,6 +3,8 @@ import { getSnapState, restoreSnap, clearSnapState, hasSnapState } from '@/src/a
 
 const { menue } = useDashboard()
 const toast = useToast()
+// effacer la configuration sauvegardée : droit `systeme` côté serveur ; restaurer reste à tous
+const { peut } = useCurrentUser()
 
 /** ========= Types ========= */
 type SnapVolume = {
@@ -584,7 +586,10 @@ onUnmounted(() => {
               </UButton>
             </UTooltip>
 
-            <UTooltip text="Effacer la configuration sauvegardée">
+            <UTooltip
+              v-if="peut('systeme')"
+              text="Effacer la configuration sauvegardée"
+            >
               <UButton
                 color="error" variant="ghost" icon="i-lucide-trash-2"
                 :loading="stateBusy" :disabled="!snapHasState"

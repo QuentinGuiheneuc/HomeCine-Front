@@ -8,6 +8,8 @@ import {
 } from '@/src/api/snap'
 import { getFifos, type Fifo } from '@/src/api/fifo'
 
+// écritures (conf, service, serveurs) : droit `systeme` côté serveur ; la lecture reste à tous
+const { peut } = useCurrentUser()
 const toast    = useToast()
 const pending  = ref(false)
 const servers  = ref<SnapServer[]>([])
@@ -310,8 +312,17 @@ onMounted(load)
       orientation="horizontal"
     >
       <div class="flex flex-wrap gap-2 lg:ms-auto">
-        <UButton label="Régénérer la conf" color="neutral" variant="soft" icon="i-lucide-file-cog" :loading="busy === 'sync'" @click="onSync" />
         <UButton
+          v-if="peut('systeme')"
+          label="Régénérer la conf"
+          color="neutral"
+          variant="soft"
+          icon="i-lucide-file-cog"
+          :loading="busy === 'sync'"
+          @click="onSync"
+        />
+        <UButton
+          v-if="peut('systeme')"
           :label="running ? 'Arrêter' : 'Démarrer'"
           :color="running ? 'error' : 'primary'"
           :icon="running ? 'i-lucide-square' : 'i-lucide-play'"
@@ -319,7 +330,13 @@ onMounted(load)
           @click="onStartStop"
         />
         <UButton label="Actualiser" color="neutral" icon="i-lucide-refresh-cw" :loading="pending" @click="load" />
-        <UButton label="Nouveau serveur" color="primary" icon="i-lucide-plus" @click="openEdit(null)" />
+        <UButton
+          v-if="peut('systeme')"
+          label="Nouveau serveur"
+          color="primary"
+          icon="i-lucide-plus"
+          @click="openEdit(null)"
+        />
       </div>
     </UPageCard>
 
@@ -359,10 +376,15 @@ onMounted(load)
 
           <div class="flex items-center gap-2 shrink-0">
             <span class="text-xs text-dimmed hidden sm:inline">Activé</span>
-            <USwitch :model-value="s.enabled" :disabled="busy === `en:${s.ip}`" @update:model-value="(v) => onToggle(s, v)" />
+            <USwitch
+              :model-value="s.enabled"
+              :disabled="busy === `en:${s.ip}` || !peut('systeme')"
+              @update:model-value="(v) => onToggle(s, v)"
+            />
           </div>
 
           <UDropdownMenu
+            v-if="peut('systeme')"
             :items="[[
               { label: 'Modifier',        icon: 'i-lucide-settings-2', onSelect: () => openEdit(s) },
               { label: 'Générer la conf', icon: 'i-lucide-file-cog',   onSelect: () => onApply(s) },
@@ -381,7 +403,17 @@ onMounted(load)
           </UBadge>
           <span v-if="s.fifos == null" class="text-xs text-dimmed italic">par défaut (tous les tubes activés)</span>
           <span v-else-if="!serverFifoIds(s).length" class="text-xs text-dimmed italic">aucun</span>
-          <UButton icon="i-lucide-settings-2" size="xs" variant="ghost" color="neutral" class="ms-auto" @click="openEdit(s)">Modifier</UButton>
+          <UButton
+            v-if="peut('systeme')"
+            icon="i-lucide-settings-2"
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            class="ms-auto"
+            @click="openEdit(s)"
+          >
+            Modifier
+          </UButton>
         </div>
       </UPageCard>
     </div>

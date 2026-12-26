@@ -15,9 +15,9 @@ const baseLinks: NavigationMenuItem[] = [
 const adminLinks: (NavigationMenuItem & { droit?: Droit[] })[] = [
   { label: 'Members',     icon: 'i-lucide-users',   to: '/settings/members' },
   // { label: 'Spotify',     icon: 'logos:spotify-icon', to: '/settings/spotify' },
-  { label: 'Connexions', icon: 'i-lucide-key-round', to: '/settings/credentials', droit: ['cles', 'bibliotheque'] },
+  { label: 'Connexions', icon: 'i-lucide-key-round', to: '/settings/credentials', droit: ['cles', 'bibliotheque', 'systeme'] },
   { label: 'Navigateurs', icon: 'i-lucide-monitor', to: '/settings/browsers' },
-  { label: 'FIFO', icon: 'i-lucide-file-audio', to: '/settings/fifo' },
+  { label: 'FIFO', icon: 'i-lucide-file-audio', to: '/settings/fifo', droit: ['systeme'] },
   { label: 'Partages', icon: 'i-lucide-network', to: '/settings/partages', droit: ['partages'] },
   { label: 'Mise à jour', icon: 'i-lucide-refresh-cw', to: '/settings/update', droit: ['maj'] }
 ]

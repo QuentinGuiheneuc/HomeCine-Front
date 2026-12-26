@@ -2,7 +2,7 @@ import http from '../lib/https'
 
 /* ── Droits accordés par un admin (HomeCine-Serv docs/droits.md) ──────────── */
 
-export type Droit = 'eq_lecteur' | 'bibliotheque' | 'cles' | 'partages' | 'lecteurs' | 'maj'
+export type Droit = 'eq_lecteur' | 'bibliotheque' | 'cles' | 'partages' | 'lecteurs' | 'maj' | 'systeme'
 
 export interface DroitInfo {
   id: Droit

@@ -24,9 +24,9 @@ const links = computed<NavigationMenuItem[][]>(() => {
     ...([
       { label: 'Members', to: '/settings/members', onSelect: () => { open.value = false } },
       // { label: 'Spotify',     to: '/settings/spotify', icon: 'logos:spotify-icon', onSelect: () => { open.value = false } },
-      { label: 'Connexions', to: '/settings/credentials', droit: ['cles', 'bibliotheque'], onSelect: () => { open.value = false } },
+      { label: 'Connexions', to: '/settings/credentials', droit: ['cles', 'bibliotheque', 'systeme'], onSelect: () => { open.value = false } },
       { label: 'Navigateurs', to: '/settings/browsers', onSelect: () => { open.value = false } },
-      { label: 'FIFO', to: '/settings/fifo', onSelect: () => { open.value = false } },
+      { label: 'FIFO', to: '/settings/fifo', droit: ['systeme'], onSelect: () => { open.value = false } },
       { label: 'Partages', to: '/settings/partages', droit: ['partages'], onSelect: () => { open.value = false } },
       { label: 'Mise à jour', to: '/settings/update', droit: ['maj'], onSelect: () => { open.value = false } }
     ] as (NavigationMenuItem & { droit?: Droit[] })[]).filter(l => peut(...l.droit ?? []))

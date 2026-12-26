@@ -36,10 +36,10 @@ async function loadDroits() {
   jetons.value = j
 }
 
-/** Nouvelle liste, ou null si l'admin renonce : `lecteurs` et `maj` exécutent du code sur le serveur */
+/** Nouvelle liste, ou null si l'admin renonce : `lecteurs`, `maj` et `systeme` exécutent du code sur le serveur */
 function basculer(liste: Droit[], d: DroitInfo, coche: boolean, jeton: boolean): Droit[] | null {
   if (!coche) return liste.filter(x => x !== d.id)
-  if ((d.id === 'lecteurs' || d.id === 'maj') && !confirm(
+  if (['lecteurs', 'maj', 'systeme'].includes(d.id) && !confirm(
     `« ${d.label} » permet d'exécuter du code sur le serveur : à n'accorder qu'à qui on confierait un compte admin${jeton ? ', et pas à un jeton valable un an' : ''}. Continuer ?`
   )) return null
   return [...liste, d.id]

@@ -5,6 +5,8 @@ import {
   type SendspinConfig, type SendspinState,
 } from '@/src/api/sendspin'
 
+// enregistrer, démarrer, arrêter, effacer : droit `systeme` côté serveur ; la lecture reste à tous
+const { peut } = useCurrentUser()
 const toast   = useToast()
 const pending = ref(false)
 const busy    = ref(false)            // start/stop/delete en cours
@@ -102,8 +104,10 @@ onMounted(load)
               <span class="size-2 rounded-full" :class="running ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-500'" />
               {{ running ? 'En cours' : 'Arrêté' }}
             </span>
-            <UButton v-if="running" icon="i-lucide-square" color="error" variant="soft" size="sm" :loading="busy" @click="stop">Arrêter</UButton>
-            <UButton v-else icon="i-lucide-play" color="primary" size="sm" :loading="busy" :disabled="!configured" @click="start">Démarrer</UButton>
+            <template v-if="peut('systeme')">
+              <UButton v-if="running" icon="i-lucide-square" color="error" variant="soft" size="sm" :loading="busy" @click="stop">Arrêter</UButton>
+              <UButton v-else icon="i-lucide-play" color="primary" size="sm" :loading="busy" :disabled="!configured" @click="start">Démarrer</UButton>
+            </template>
           </div>
         </UPageCard>
 
@@ -124,7 +128,10 @@ onMounted(load)
             <UFormField label="Arguments" class="sm:col-span-2"><UTextarea v-model="form.args" :rows="2" placeholder="Arguments supplémentaires (CLI)" class="w-full font-mono" /></UFormField>
           </div>
 
-          <div class="flex items-center justify-between pt-3 border-t border-default">
+          <div
+            v-if="peut('systeme')"
+            class="flex items-center justify-between pt-3 border-t border-default"
+          >
             <UButton label="Effacer la config" color="error" variant="soft" icon="i-lucide-trash-2" :loading="busy" :disabled="!configured" @click="remove" />
             <UButton label="Enregistrer" icon="i-lucide-save" color="primary" :loading="saving" :disabled="!form.mode" @click="save" />
           </div>

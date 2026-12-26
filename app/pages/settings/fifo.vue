@@ -7,7 +7,7 @@ import {
 import { syncSnap, syncResume } from '@/src/api/snap'
 import { getLecteurs, type Lecteur } from '@/src/api/lecteur'
 
-definePageMeta({ middleware: 'admin' })
+definePageMeta({ middleware: 'admin', droit: 'systeme' })
 
 const toast   = useToast()
 const pending = ref(false)
