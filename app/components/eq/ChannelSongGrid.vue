@@ -148,7 +148,7 @@ function retirer(l: string) {
       {{ ordre ? 'Mix gauche / droite et mapping des canaux' : 'Mix gauche / droite par canal' }}
     </div>
     <div class="text-xs text-dimmed mb-3">
-      % de la voie gauche et de la voie droite de la source stéréo. Les canaux absents gardent l'upmix par défaut (FL et FR à 50/50 = mono). S'applique au prochain démarrage du lecteur.
+      % de la voie gauche et de la voie droite de la source stéréo. Les canaux absents gardent l'upmix par défaut (FL et FR à 50/50 = mono). Dans un profil, s'entend dès l'enregistrement, sans relancer le lecteur.
       Un nom à soi (ex. Cuisine) crée un canal perso, à placer ensuite sur une voie du mapping.
       <template v-if="ordre">
         Chaque ligne est une voie de sortie (Ch 0 = voie 1). <strong>Input</strong> : le canal du layout sur cette voie (lecture seule). <strong>Output</strong> : le canal réellement envoyé ; choisir un canal déjà placé échange les deux voies. Maintiens ↕ et glisse pour changer un canal de voie : son mix et ses bandes le suivent.

@@ -536,7 +536,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
               Mapping des canaux : {{ tpl.channel_map.join(' · ') }} (appliqué seulement à un profil dont le layout a les mêmes canaux)
             </div>
             <div class="text-xs text-dimmed mt-2">
-              Dans un profil, les gains s'appliquent à chaud ; mix gauche/droite et format DSP au prochain démarrage du lecteur.
+              Dans un profil, gains, mix gauche/droite et mapping s'appliquent à chaud ; le format DSP au prochain démarrage du lecteur.
             </div>
           </UCard>
 
