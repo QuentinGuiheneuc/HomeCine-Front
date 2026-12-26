@@ -257,12 +257,17 @@ function styleRelief({ ctx, W, H }: Ecran, chans: number[], t: number) {
     const hue = teinteCanal(i, n)
     relief(ctx, W, H, histo[c]!, c, t, z0, z0 + 0.25, () => hue)
   }
-  // noms après les couches, sinon celles de devant les recouvrent ; en quinconce
-  // quand les couches sont plus serrées qu'une étiquette (13 px) : 24 canaux
-  const ecart = py(H, 0, 0) - py(H, 0, 0.75 / (n - 1))
+  // noms après les couches, sinon celles de devant les recouvrent
+  nomsCouches(ctx, H, chans, i => (i / (n - 1)) * 0.75)
+}
+
+/** Nom de chaque couche à sa profondeur z(i) ; en quinconce quand les couches sont plus serrées qu'une étiquette (13 px) : 24 canaux */
+function nomsCouches(ctx: CanvasRenderingContext2D, H: number, chans: number[], z: (i: number) => number) {
+  const n = chans.length
+  const ecart = py(H, 0, z(0)) - py(H, 0, z(1))
   const cols = Math.ceil(13 / ecart)
   const larg = Math.max(...chans.map(c => ctx.measureText(nomCanal(c)).width)) + 10
-  chans.forEach((c, i) => etiquette(ctx, nomCanal(c), 8 + (i % cols) * larg, py(H, 0, (i / (n - 1)) * 0.75) - 4, teinteCanal(i, n)))
+  chans.forEach((c, i) => etiquette(ctx, nomCanal(c), 8 + (i % cols) * larg, py(H, 0, z(i)) - 4, teinteCanal(i, n)))
 }
 
 /** Barres : le spectre courant, une barre par bande ; les canaux se superposent en combiné. */
@@ -458,6 +463,106 @@ function styleSpectro({ ctx, W, H }: Ecran, chans: number[]) {
   })
 }
 
+/* Spectrogramme 3D : image calculée en pixels (au plus 480 px de large), puis étirée à l'écran par
+   drawImage. Le coût ne dépend ni de la taille de l'écran ni du nombre de rangées. */
+let image3d: { off: HTMLCanvasElement, octx: CanvasRenderingContext2D, img: ImageData, noir: Uint32Array, haut: Int16Array } | null = null
+
+/**
+ * Spectrogramme 3D : l'historique en surface pleine, l'intensité en hauteur et dans la couleur du
+ * spectrogramme, le temps qui file vers le fond ; une couche de profondeur par canal en combiné.
+ * Rendu de l'avant vers le fond, colonne par colonne : on ne peint que ce qui dépasse déjà (haut[x]).
+ */
+function styleSpectro3d({ ctx, W, H }: Ecran, chans: number[]) {
+  const { pal } = outilsSpectro()
+  const LW = Math.max(1, Math.min(480, Math.round(W)))
+  const LH = Math.max(1, Math.round((LW * H) / W))
+  if (image3d?.img.width !== LW || image3d.img.height !== LH) {
+    const off = document.createElement('canvas')
+    off.width = LW
+    off.height = LH
+    const img = new ImageData(LW, LH)
+    image3d = { off, octx: off.getContext('2d')!, img, noir: new Uint32Array(img.data.buffer), haut: new Int16Array(LW) }
+  }
+  const { off, octx, img, noir, haut } = image3d
+  const d = img.data
+  noir.fill(0xff000000) // noir opaque (octets R, G, B, A en petit-boutiste)
+  haut.fill(Math.round(py(LH, 0, 0))) // le sol du devant : rien n'est peint dessous
+  const n = chans.length
+  const etapes = Math.max(2, Math.round((0.55 * LH) / n)) // ~1 px de profondeur par étape
+  for (let i = 0; i < n; i++) {
+    const rows = histo[chans[i]!]!
+    for (let s = 0; s <= etapes; s++) {
+      const z = (i + s / etapes) / n
+      const hf = (s / etapes) * (RANGS - 1)
+      const h0 = Math.floor(hf)
+      const fh = hf - h0
+      const r0 = rows[h0]!
+      const r1 = rows[Math.min(RANGS - 1, h0 + 1)]!
+      const larg = LW * 1.15 * (1 - 0.3 * z) // inverse de px
+      const sombre = 1 - 0.5 * z // le fond s'assombrit : repère de profondeur
+      for (let x = 0; x < LW; x++) {
+        const bf = ((x + 0.5 - LW / 2) / larg + 0.5) * (BANDES - 1)
+        if (bf < 0 || bf > BANDES - 1) continue
+        const b0 = Math.floor(bf)
+        const b1 = Math.min(BANDES - 1, b0 + 1)
+        const fb = bf - b0
+        const v0 = r0[b0]! + (r0[b1]! - r0[b0]!) * fb
+        const v = v0 + (r1[b0]! + (r1[b1]! - r1[b0]!) * fb - v0) * fh
+        const y = Math.max(0, Math.round(py(LH, v, z)))
+        const bas = haut[x]!
+        if (y >= bas) continue
+        // première étape d'une couche : sa face avant, plus sombre ; ensuite la surface. Plancher à 15 % : le silence reste visible
+        const face = s === 0
+        const o = Math.round((0.15 + (face ? 0 : 0.85 * v)) * 255) * 4
+        const k = face ? 0.7 : sombre
+        const R = pal[o]! * k
+        const G = pal[o + 1]! * k
+        const B = pal[o + 2]! * k
+        for (let p = (y * LW + x) * 4; p < bas * LW * 4; p += LW * 4) {
+          d[p] = R
+          d[p + 1] = G
+          d[p + 2] = B
+        }
+        haut[x] = y
+      }
+    }
+  }
+  octx.putImageData(img, 0, 0)
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.imageSmoothingEnabled = true
+  ctx.drawImage(off, 0, 0, W, H)
+  if (n > 1) nomsCouches(ctx, H, chans, i => i / n)
+}
+
+/** Cascade : chaque instant en ligne lumineuse, du fond vers l'avant ; le noir sous chaque ligne cache celles de derrière. */
+function styleCascade({ ctx, W, H }: Ecran, chans: number[]) {
+  const n = chans.length
+  // une ligne tous les ~3 px de profondeur (la profondeur couvre 0,55 H, partagée entre n couches)
+  const pas = Math.max(1, Math.ceil((3 * n * (RANGS - 1)) / (0.55 * H)))
+  ctx.globalCompositeOperation = 'source-over' // le noir doit masquer, pas s'additionner
+  ctx.lineWidth = 1.5
+  ctx.fillStyle = '#000'
+  for (let i = n - 1; i >= 0; i--) {
+    const rows = histo[chans[i]!]!
+    for (let h = Math.floor((RANGS - 1) / pas) * pas; h >= 0; h -= pas) {
+      const z = (i + h / (RANGS - 1)) / n
+      const row = rows[h]!
+      ctx.beginPath()
+      ctx.moveTo(px(W, 0, z), py(H, 0, z))
+      for (let b = 0; b < BANDES; b++) ctx.lineTo(px(W, b, z), py(H, row[b]!, z))
+      ctx.lineTo(px(W, BANDES - 1, z), py(H, 0, z))
+      ctx.fill()
+      // le profil seul, sans les montants des bords
+      ctx.beginPath()
+      ctx.moveTo(px(W, 0, z), py(H, row[0]!, z))
+      for (let b = 1; b < BANDES; b++) ctx.lineTo(px(W, b, z), py(H, row[b]!, z))
+      ctx.strokeStyle = `hsla(${n > 1 ? teinteCanal(i, n) : teinte(1 - h / (RANGS - 1))}, 95%, 60%, ${1 - 0.6 * z})`
+      ctx.stroke()
+    }
+  }
+  if (n > 1) nomsCouches(ctx, H, chans, i => i / n)
+}
+
 /** Phase : chaque échantillon contre celui d'un quart de période plus tard, des boucles qui dansent avec le timbre. */
 function stylePhase(p: Ecran, chans: number[]) {
   const { ctx, W, H } = p
@@ -488,6 +593,8 @@ const STYLES = {
   miroir: styleMiroir,
   led: styleLed,
   spectro: styleSpectro,
+  spectro3d: styleSpectro3d,
+  cascade: styleCascade,
   onde: styleOnde,
   phase: stylePhase,
   cercle: styleCercle
@@ -500,6 +607,8 @@ const STYLE_ITEMS: { label: string, value: Style }[] = [
   { label: 'Miroir', value: 'miroir' },
   { label: 'LED', value: 'led' },
   { label: 'Spectrogramme', value: 'spectro' },
+  { label: 'Spectrogramme 3D', value: 'spectro3d' },
+  { label: 'Cascade', value: 'cascade' },
   { label: 'Onde', value: 'onde' },
   { label: 'Phase', value: 'phase' },
   { label: 'Cercle', value: 'cercle' }
@@ -543,8 +652,8 @@ watch([style, mode], () => {
   if (!reglagesLus) return
   if (sauverTimer) clearTimeout(sauverTimer)
   sauverTimer = setTimeout(() => {
-    // serveur ancien : 400 sur eqView seul ; on garde le choix en mémoire, sans message
-    postUserSettings({ eqView: { style: style.value, mode: mode.value } }).catch(() => {})
+    // refusé (serveur ancien, style inconnu : 400) : on garde le choix en mémoire, sans toast ; trace en console pour le voir
+    postUserSettings({ eqView: { style: style.value, mode: mode.value } }).catch(e => console.warn('POST /settings (eqView) failed', e))
   }, 400)
 })
 
@@ -571,7 +680,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
             v-model="style"
             :items="STYLE_ITEMS"
             size="sm"
-            class="w-36"
+            class="w-44"
           />
           <UButton
             size="sm"
