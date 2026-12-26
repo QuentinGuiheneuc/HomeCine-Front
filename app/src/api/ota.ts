@@ -68,8 +68,9 @@ export async function updateOta(targetIp?: string, force = false) {
 
 /* ── install.sh à distance (§3 bis) : signé par le serveur, jamais via /hp ─ */
 
-/** upgrade passe toujours en premier, reboot en dernier et seulement si tout a réussi (le HP les place) */
-export const OTA_ETAPES = ['upgrade', 'base', 'vban', 'snap', 'audio', 'bluetooth', 'display', 'service', 'rootctl', 'reboot'] as const
+/** upgrade passe toujours en premier, reboot en dernier et seulement si tout a réussi (le HP les place).
+ *  Pas de rootctl : le HP le refuse à distance (400), il se lance à la main en SSH (HomeCine-Serv docs/ota.md §3 bis). */
+export const OTA_ETAPES = ['upgrade', 'base', 'vban', 'snap', 'audio', 'bluetooth', 'display', 'service', 'reboot'] as const
 export type OtaEtape = typeof OTA_ETAPES[number]
 export type OtaOption = 'source' | 'force'
 
