@@ -30,6 +30,26 @@ export interface AppUser {
   [k: string]: any
 }
 
+/** Une source pour ce compte (docs/comptes.md) ; `raison` null : ouverte */
+export interface MaLibrairie {
+  id: string
+  nom: string
+  masquee: boolean
+  raison: null | 'coupee' | 'masquee' | 'sans_compte'
+}
+
+export async function getMesLibrairies(): Promise<MaLibrairie[]> {
+  return (await http.get('/user/librairies')).data.librairies
+}
+
+/** `masquees` remplace la liste ; rend toutes les sources, à jour */
+export async function putMesLibrairies(masquees: string[]): Promise<MaLibrairie[]> {
+  return (await http.put('/user/librairies', { masquees })).data.librairies
+}
+
+/** Ids des sources fermées : coupées par un admin, masquées, ou sans compte */
+export const fermees = (l: MaLibrairie[]) => l.filter(x => x.raison).map(x => x.id)
+
 /** Liste des utilisateurs (admin) — normalisée en tableau */
 export async function getUsers(): Promise<AppUser[]> {
   const res = await http.get('/user/all')

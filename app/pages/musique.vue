@@ -728,7 +728,7 @@ async function doEnqueueTrack(t: LibraryTrack) {
   try {
     await enqueueTrack(t, targetLecteur.value)
     toast.add({ title: 'Ajouté à la file', description: t.title, color: 'success', icon: 'i-lucide-list-plus' })
-  } catch { toast.add({ title: 'Ajout impossible', color: 'error' }) }
+  } catch (e) { toast.add({ title: 'Ajout impossible', description: apiError(e), color: 'error' }) }
 }
 
 /* ─── ⤓ Télécharger une piste YouTube (Lecteur.Download) ───────────────────── */
@@ -795,6 +795,11 @@ async function confirmPlay(lecteurId: number) {
   const p = pendingPlay.value
   if (!p) return
   playChooserOpen.value = false
+  // le lecteur redémarre s'il passe sur le compte de qui lance la musique (docs/comptes.md)
+  const attente = setTimeout(() => toast.add({
+    id: 'lecture-attente', title: 'Lancement…', icon: 'i-lucide-loader',
+    description: 'Le lecteur passe sur votre compte : jusqu\'à 15 s pour Spotify.', duration: 20000
+  }), 1500)
   try {
     if (p.run) await p.run(lecteurId)
     else await play({ source: p.source, type: p.type, id: p.id, uri: p.uri, lecteurId })
@@ -802,6 +807,9 @@ async function confirmPlay(lecteurId: number) {
   } catch (e: any) {
     const msg = apiError(e, e?.message || `HTTP ${e?.response?.status}`)
     toast.add({ title: 'Lecture impossible', description: `${p.source}/${p.type} · ${msg}`, color: 'error' })
+  } finally {
+    clearTimeout(attente)
+    toast.remove('lecture-attente')
   }
   pendingPlay.value = null
 }

@@ -9,13 +9,14 @@ const baseLinks: NavigationMenuItem[] = [
   { label: 'Notifications', icon: 'i-lucide-bell',   to: '/settings/notifications' },
   { label: 'Security',      icon: 'i-lucide-shield', to: '/settings/security' },
   { label: 'Raccourcis', icon: 'i-lucide-keyboard', to: '/settings/raccourcis' },
+  // chacun y connecte SON compte de musique (docs/comptes.md)
+  { label: 'Connexions', icon: 'i-lucide-key-round', to: '/settings/credentials' },
 ]
 
 // `droit` : ouvert aussi à qui a l'un de ces droits (comme le definePageMeta de la page) ; sans, admin seulement
 const adminLinks: (NavigationMenuItem & { droit?: Droit[] })[] = [
   { label: 'Members',     icon: 'i-lucide-users',   to: '/settings/members' },
   // { label: 'Spotify',     icon: 'logos:spotify-icon', to: '/settings/spotify' },
-  { label: 'Connexions', icon: 'i-lucide-key-round', to: '/settings/credentials', droit: ['cles', 'bibliotheque', 'systeme'] },
   { label: 'Navigateurs', icon: 'i-lucide-monitor', to: '/settings/browsers' },
   { label: 'FIFO', icon: 'i-lucide-file-audio', to: '/settings/fifo', droit: ['systeme'] },
   { label: 'Partages', icon: 'i-lucide-network', to: '/settings/partages', droit: ['partages'] },

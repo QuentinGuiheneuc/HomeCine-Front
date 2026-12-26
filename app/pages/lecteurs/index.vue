@@ -117,8 +117,9 @@ async function onPostUrl(url: string, name: string) {
   try {
     await postSpotifyUrl(url, name)
     toast.add({ title: 'URL envoyée', color: 'success' })
-  } catch {
-    toast.add({ title: 'Envoi impossible', color: 'error' })
+  } catch (e) {
+    // 400 : une adresse http(s) seulement
+    toast.add({ title: 'Envoi impossible', description: apiError(e), color: 'error' })
   }
 }
 

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import {
-  getProviders, getSpotifyAuthorizeUrl, getDeezerAuthorizeUrl,
-  connectDeezer, setDefaultCredential, deleteCredential,
+  getProviders, getSpotifyAuthorizeUrl, getDeezerAuthorizeUrl, getAuthorizeUrl,
+  connectDeezer, setDefaultCredential, deleteCredential, getUtilisateurs, putPartage,
   type ProviderStatus, type ProviderAccount
 } from '@/src/api/credentials'
+import { getMesLibrairies, putMesLibrairies, fermees, type MaLibrairie } from '@/src/api/user'
 import {
   getKeys, setProviderKeys, deleteProviderKeys,
   type KeysMap, type ProviderKeys
@@ -21,9 +22,10 @@ import {
 } from '@/src/api/library'
 import { useProtocols, type ProtocolView } from '@/composables/useProtocols'
 
-// clés et comptes : droit `cles` ; dossiers racines : `bibliotheque` ; services : `systeme` ; tous les tokens Spotify : admin
-definePageMeta({ middleware: 'admin', droit: ['cles', 'bibliotheque', 'systeme'] })
-const { isAdmin, peut } = useCurrentUser()
+// ouverte à tous : chacun connecte SON compte et le prête (docs/comptes.md).
+// clés, compte par défaut, comptes des autres, source publique : droit `cles` ; dossiers racines : `bibliotheque` ;
+// services : `systeme` ; tous les tokens Spotify : admin
+const { isAdmin, peut, librairiesFermees } = useCurrentUser()
 
 const toast   = useToast()
 const pending = ref(false)
@@ -51,15 +53,26 @@ async function togglePublic(source: string, value: boolean) {
   }
 }
 
+/* Les autres utilisateurs, à qui prêter son compte ; null : serveur d'avant les comptes (404) */
+const utilisateurs = ref<{ id: number, nom: string }[] | null>(null)
+/* Mes sources (/user/librairies), pour soi seulement ; null : serveur d'avant */
+const mesLibrairies = ref<MaLibrairie[] | null>(null)
+
 async function load() {
   pending.value = true
   try {
-    const [creds, lib] = await Promise.all([
+    const [creds, lib, autres, mes] = await Promise.all([
       getProviders(),
       getLibraryProviders().catch(() => [] as LibraryProvider[]),
+      getUtilisateurs().catch(() => null),
+      getMesLibrairies().catch(() => null),
     ])
     providers.value = creds
     libProviders.value = lib
+    utilisateurs.value = autres
+    mesLibrairies.value = mes
+    // connecter un compte ou masquer une source change ce qui est fermé (menu Spotify)
+    if (mes) librairiesFermees.value = fermees(mes)
   } catch {
     toast.add({ title: 'Erreur de chargement des connexions', color: 'error' })
   } finally {
@@ -110,17 +123,16 @@ async function runOAuth(provider: string, getUrl: () => Promise<string>) {
 }
 
 const connectSpotify     = () => runOAuth('spotify', async () => (await getSpotifyAuthorizeUrl()).url)
-const connectDeezerOAuth = () => { deezerOpen.value = false; runOAuth('deezer', async () => (await getDeezerAuthorizeUrl(deezerLabel.value.trim() || undefined)).url) }
+const connectDeezerOAuth = () => { deezerOpen.value = false; runOAuth('deezer', async () => (await getDeezerAuthorizeUrl()).url) }
 
 /* ── Deezer : modal (OAuth ou ARL) ──────────────────────────────────────── */
+// pas de libellé : un compte par service et par personne, le serveur ignore `label`
 const deezerOpen    = ref(false)
 const deezerArl     = ref('')
-const deezerLabel   = ref('')
 const connectingDeezer = ref(false)
 
 function openDeezer() {
   deezerArl.value = ''
-  deezerLabel.value = ''
   deezerOpen.value = true
 }
 
@@ -128,7 +140,7 @@ async function submitDeezer() {
   if (!deezerArl.value.trim()) return
   connectingDeezer.value = true
   try {
-    const res = await connectDeezer(deezerArl.value.trim(), deezerLabel.value.trim() || undefined)
+    const res = await connectDeezer(deezerArl.value.trim())
     if (res?.ok) {
       toast.add({ title: 'Deezer connecté', description: res.user, color: 'success', icon: 'i-lucide-check' })
       deezerOpen.value = false
@@ -147,7 +159,51 @@ async function submitDeezer() {
 function onConnect(p: ProviderStatus) {
   if (p.provider === 'spotify') connectSpotify()
   else if (p.provider === 'deezer') openDeezer()
+  // SoundCloud, Tidal (oauth2), YouTube (oauth) : GET → { url }
+  else if (p.oauth || p.kind === 'oauth2') runOAuth(p.provider, async () => (await getAuthorizeUrl(p.oauth ?? p.connect)).url)
   else toast.add({ title: `Connexion « ${p.provider} » non gérée`, color: 'warning' })
+}
+
+/* ── Comptes d'un service (docs/comptes.md) ─────────────────────────────── */
+const mien = (p: ProviderStatus) => p.accounts.find(a => a.mien)
+const providerDe = (id: string) => providers.value.find(p => p.provider === id)
+
+/** Le mien, ceux qu'on me prête, puis ceux des autres (droit `cles` : vus, pas utilisables) */
+function groupes(p: ProviderStatus) {
+  return [
+    { titre: 'Mon compte', comptes: p.accounts.filter(a => a.mien) },
+    { titre: 'Prêtés par d\'autres', comptes: p.accounts.filter(a => !a.mien && a.utilisable !== false) },
+    { titre: 'Comptes des autres, sans leur accord', comptes: p.accounts.filter(a => a.utilisable === false) }
+  ].filter(g => g.comptes.length)
+}
+
+/* Accord du propriétaire, personne par personne : la liste envoyée remplace la précédente */
+const partageBusy = ref<number | string | null>(null)
+async function preter(a: ProviderAccount, userId: number, coche: boolean) {
+  if (a.id == null) return
+  const liste = new Set(a.partage ?? [])
+  if (coche) liste.add(userId)
+  else liste.delete(userId)
+  partageBusy.value = a.id
+  try {
+    a.partage = (await putPartage(a.id, [...liste])).partage
+  } catch (e) {
+    toast.add({ title: 'Accord impossible', description: apiError(e), color: 'error' })
+  } finally { partageBusy.value = null }
+}
+
+/* ── Mes sources : masquer une source, pour soi seulement ───────────────── */
+const RAISONS: Record<string, string> = { coupee: 'coupée par un admin', sans_compte: 'sans compte' }
+const sourceBusy = ref<string | null>(null)
+async function montrerSource(l: MaLibrairie, visible: boolean) {
+  const masquees = mesLibrairies.value!.filter(x => (x.id === l.id ? !visible : x.masquee)).map(x => x.id)
+  sourceBusy.value = l.id
+  try {
+    await putMesLibrairies(masquees)
+    await load() // /library/providers ne liste pas une source fermée
+  } catch (e) {
+    toast.add({ title: 'Modification impossible', description: apiError(e), color: 'error' })
+  } finally { sourceBusy.value = null }
 }
 
 /* ── Actions par compte ─────────────────────────────────────────────────── */
@@ -500,58 +556,140 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
               <p class="text-[11px] text-dimmed">Ressources publiques, sans authentification (ou combinées au compte).</p>
             </div>
           </div>
+          <!-- l'usage sans compte, pour TOUS : droit `cles` ; pour soi seulement : « Mes sources » -->
           <USwitch
             :model-value="isPublic(p.provider)"
-            :disabled="publicBusy === p.provider"
+            :disabled="publicBusy === p.provider || !peut('cles')"
             @update:model-value="(v) => togglePublic(p.provider, v)"
           />
         </div>
 
         <!-- Comptes liés -->
-        <div v-if="p.accounts.length" class="space-y-1">
-          <div
-            v-for="(a, i) in p.accounts"
-            :key="a.id ?? i"
-            class="group flex items-center gap-2 px-2 py-1.5 rounded-md bg-muted/30 text-sm"
-          >
-            <UIcon name="i-lucide-user-round" class="size-4 text-dimmed shrink-0" />
-            <span class="truncate flex-1">{{ a.user || a.label || `Compte #${a.id ?? i + 1}` }}</span>
-            <UBadge v-if="a.isDefault" color="success" variant="subtle" size="xs" label="Défaut" />
-            <UButton
-              v-else-if="a.id != null && peut('cles')"
-              icon="i-lucide-star" size="2xs" color="neutral" variant="ghost"
-              :loading="accountBusy === `def:${a.id}`"
-              class="opacity-0 group-hover:opacity-100 transition-opacity"
-              title="Définir par défaut"
-              @click="makeDefault(a)"
-            />
-            <UButton
-              v-if="a.id != null && peut('cles')"
-              icon="i-lucide-unplug" size="2xs" color="error" variant="ghost"
-              :loading="accountBusy === `del:${a.id}`"
-              class="opacity-0 group-hover:opacity-100 transition-opacity"
-              title="Déconnecter"
-              @click="disconnect(a)"
-            />
-          </div>
+        <div v-for="g in groupes(p)" :key="g.titre" class="space-y-1">
+          <p class="text-[11px] text-dimmed">
+            {{ g.titre }}
+          </p>
+          <template v-for="(a, i) in g.comptes" :key="a.id ?? i">
+            <div
+              class="group flex items-center gap-2 px-2 py-1.5 rounded-md bg-muted/30 text-sm"
+              :class="{ 'opacity-60': a.utilisable === false }"
+            >
+              <UIcon name="i-lucide-user-round" class="size-4 text-dimmed shrink-0" />
+              <span class="truncate flex-1">
+                {{ a.user || a.label || `Compte #${a.id ?? i + 1}` }}
+                <span v-if="!a.mien && a.proprietaire" class="text-dimmed">· {{ a.proprietaire.nom }}</span>
+              </span>
+              <UBadge v-if="a.isDefault" color="success" variant="subtle" size="xs" label="Défaut" />
+              <UButton
+                v-else-if="a.id != null && peut('cles')"
+                icon="i-lucide-star" size="2xs" color="neutral" variant="ghost"
+                :loading="accountBusy === `def:${a.id}`"
+                class="opacity-0 group-hover:opacity-100 transition-opacity"
+                title="Définir par défaut"
+                @click="makeDefault(a)"
+              />
+              <UButton
+                v-if="a.id != null && (a.mien || peut('cles'))"
+                icon="i-lucide-unplug" size="2xs" color="error" variant="ghost"
+                :loading="accountBusy === `del:${a.id}`"
+                class="opacity-0 group-hover:opacity-100 transition-opacity"
+                title="Déconnecter"
+                @click="disconnect(a)"
+              />
+            </div>
+            <!-- Accord, personne par personne : le propriétaire seul -->
+            <div v-if="a.mien && utilisateurs?.length" class="px-2 pb-1 space-y-1">
+              <p class="text-[11px] text-dimmed">
+                Prêter à (ses playlists et ses likes avec) :
+              </p>
+              <UCheckbox
+                v-for="u in utilisateurs"
+                :key="u.id"
+                :label="u.nom"
+                :model-value="a.partage?.includes(u.id) ?? false"
+                :disabled="partageBusy === a.id"
+                @update:model-value="(v) => preter(a, u.id, !!v)"
+              />
+            </div>
+          </template>
         </div>
-        <p v-else class="text-sm text-dimmed italic">Aucun compte lié.</p>
+        <p v-if="!p.accounts.length" class="text-sm text-dimmed italic">Aucun compte lié.</p>
 
-        <!-- Bouton de connexion -->
-        <div v-if="peut('cles')" class="pt-1">
+        <!-- Spotify : deux connexions par personne -->
+        <div v-if="p.provider === 'spotify'" class="space-y-1 text-xs">
+          <p class="flex items-center gap-2">
+            <UIcon :name="mien(p) ? 'i-lucide-check-circle' : 'i-lucide-circle-dashed'" class="size-4 shrink-0" />
+            1. Le compte : playlists, likes, recherche
+          </p>
+          <p class="flex items-center gap-2">
+            <UIcon :name="lsStatus(lsState)?.color === 'success' ? 'i-lucide-check-circle' : 'i-lucide-circle-dashed'" class="size-4 shrink-0" />
+            <span class="flex-1">
+              2. La lecture sur les enceintes
+            </span>
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="link"
+              @click="lsOpenConnect"
+            >
+              {{ lsState ? 'Reconnecter' : 'Autoriser' }}
+            </UButton>
+          </p>
+        </div>
+
+        <!-- Bouton de connexion : SON compte, un par service -->
+        <div class="pt-1">
           <UButton
             :icon="p.provider === 'spotify' ? 'mdi:spotify' : p.provider === 'deezer' ? 'i-simple-icons-deezer' : 'i-lucide-plug'"
-            :color="p.connected ? 'neutral' : 'primary'"
-            :variant="p.connected ? 'soft' : 'solid'"
+            :color="mien(p) ? 'neutral' : 'primary'"
+            :variant="mien(p) ? 'soft' : 'solid'"
             :loading="connecting === p.provider"
             block
             @click="onConnect(p)"
           >
-            {{ p.connected ? 'Reconnecter / ajouter un compte' : 'Connecter' }}
+            {{ mien(p) ? 'Reconnecter' : 'Connecter' }}
           </UButton>
         </div>
       </UPageCard>
     </div>
+
+    <!-- ── Mes sources (/user/librairies) : pour soi seulement ──────────────── -->
+    <template v-if="mesLibrairies">
+      <UPageCard
+        title="Mes sources"
+        description="Masquer une source ne change rien pour les autres."
+        variant="naked"
+        orientation="horizontal"
+        class="mt-6 mb-4"
+      />
+      <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          v-for="l in mesLibrairies"
+          :key="l.id"
+          class="flex items-center gap-2 px-2 py-1.5 rounded-md bg-muted/30 text-sm"
+          :class="{ 'opacity-60': l.raison === 'coupee' }"
+        >
+          <UIcon :name="sourceIcon(l.id, 'i-lucide-database')" class="size-5 shrink-0" />
+          <span class="flex-1 truncate">{{ l.nom }}</span>
+          <span v-if="l.raison && RAISONS[l.raison]" class="text-[11px] text-dimmed">{{ RAISONS[l.raison] }}</span>
+          <UButton
+            v-if="l.raison === 'sans_compte' && providerDe(l.id)"
+            size="xs"
+            color="primary"
+            variant="soft"
+            :loading="connecting === l.id"
+            @click="onConnect(providerDe(l.id)!)"
+          >
+            Connecter
+          </UButton>
+          <USwitch
+            :model-value="!l.masquee"
+            :disabled="l.raison === 'coupee' || sourceBusy === l.id"
+            @update:model-value="(v) => montrerSource(l, v)"
+          />
+        </div>
+      </div>
+    </template>
 
     <!-- ── Spotify (librespot) : token utilisateur + admin ─────────────────── -->
     <UPageCard
@@ -834,10 +972,6 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
     <UModal v-model:open="deezerOpen" title="Connecter Deezer">
       <template #content>
         <div class="p-6 space-y-4">
-          <UFormField label="Label" description="Nom lisible pour ce compte (commun aux deux méthodes).">
-            <UInput v-model="deezerLabel" placeholder="perso" class="w-full" />
-          </UFormField>
-
           <!-- Méthode 1 : OAuth -->
           <div class="rounded-lg border border-default p-3 space-y-2">
             <p class="text-sm font-medium">Connexion officielle (OAuth)</p>

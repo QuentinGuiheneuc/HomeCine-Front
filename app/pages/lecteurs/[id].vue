@@ -177,6 +177,9 @@ watch(() => cfg.value.typeStream, ensureSubConfigs)
 async function onSave() {
   if (!lecteur.value) return
   const profil = confEqEnabled.value ? lecteur.value.conf_eq ?? null : null
+  // config.login ne vaut qu'au démarrage suivant du lecteur
+  const relancer = lecteur.value.type === 'spotify' && peut('lecteurs') && lecteur.value.isStart?.alive
+    && (lecteur.value.config?.login !== false) !== (cfg.value.login !== false)
   try {
     saving.value = true
     await updateLecteur(id, peut('lecteurs')
@@ -189,6 +192,11 @@ async function onSave() {
         }
       : { conf_eq: profil })
     toast.add({ title: 'Sauvegardé', color: 'success' })
+    if (relancer && confirm('Redémarrer le lecteur pour appliquer « Disponible à distance » ?')) {
+      await stopLecteur(id)
+      await startLecteur(id)
+      toast.add({ title: 'Lecteur redémarré', color: 'success' })
+    }
     await fetchOne()
   } catch {
     toast.add({ title: 'Sauvegarde impossible', color: 'error' })
@@ -324,6 +332,16 @@ onMounted(async () => {
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <TokenUserSelect v-if="isAuthType" v-model="cfg.tokenUserId" :provider="lecteur.type" class="md:col-span-2" />
+
+          <!-- config.login, allumé si absent (docs/comptes.md) -->
+          <USwitch
+            v-if="lecteur.type === 'spotify'"
+            class="md:col-span-2"
+            :model-value="cfg.login !== false"
+            label="Disponible à distance"
+            description="Éteint : visible du réseau de la maison seulement ; il démarre sans compte et attend. S'applique au redémarrage du lecteur."
+            @update:model-value="(v) => { cfg.login = v }"
+          />
 
           <div>
             <label class="text-sm text-dimmed">Backend</label>

@@ -83,6 +83,15 @@ const framesPerBufferItems = computed(() => typeStreamOptions.spotify?.frames_pe
         <USwitch v-model="localCfg['enable-volume-normalisation']" />
       </div>
 
+      <!-- config.login, allumé si absent (docs/comptes.md) -->
+      <USwitch
+        class="md:col-span-2"
+        :model-value="localCfg.login !== false"
+        label="Disponible à distance"
+        description="Éteint : visible du réseau de la maison seulement ; il démarre sans compte et attend."
+        @update:model-value="(v) => { localCfg.login = v }"
+      />
+
       <div class="md:col-span-2">
         <label class="text-sm text-dimmed">Type Stream</label>
         <USelect v-model="localCfg.typeStream" :items="STREAM_TYPE_ITEMS" />

@@ -100,12 +100,16 @@ export function connectPlayerWs() {
     wsStatus.value = 'error'
   }
 
-  _ws.onclose = () => {
+  _ws.onclose = (ev) => {
     _ws = null
-    if (wsStatus.value !== 'idle') {
-      wsStatus.value = 'disconnected'
-      _scheduleReconnect()
+    if (wsStatus.value === 'idle') return
+    // 1008 « sans_compte » : pas d'accès au compte Spotify par défaut, réessayer n'y changera rien
+    if (ev.code === 1008 && ev.reason === 'sans_compte') {
+      wsStatus.value = 'error'
+      return
     }
+    wsStatus.value = 'disconnected'
+    _scheduleReconnect()
   }
 }
 

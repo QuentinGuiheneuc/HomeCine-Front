@@ -11,7 +11,7 @@ import type { Droit } from '@/src/api/admin'
 
 const { menue } = useDashboard()
 const { isAuthenticated } = useAuth()
-const { peut, librairiesCoupees } = useCurrentUser()
+const { peut, librairiesFermees } = useCurrentUser()
 const { isEnabled: isProtocolEnabled } = useProtocols()
 const open = menue
 
@@ -20,11 +20,12 @@ const links = computed<NavigationMenuItem[][]>(() => {
     { label: 'General', to: '/settings', exact: true, onSelect: () => { open.value = false } },
     { label: 'Notifications', to: '/settings/notifications', onSelect: () => { open.value = false } },
     { label: 'Security', to: '/settings/security', onSelect: () => { open.value = false } },
+    // chacun y connecte SON compte de musique (docs/comptes.md)
+    { label: 'Connexions', to: '/settings/credentials', onSelect: () => { open.value = false } },
     // `droit` : ouvert aussi à qui a l'un de ces droits (comme le definePageMeta de la page) ; sans, admin seulement
     ...([
       { label: 'Members', to: '/settings/members', onSelect: () => { open.value = false } },
       // { label: 'Spotify',     to: '/settings/spotify', icon: 'logos:spotify-icon', onSelect: () => { open.value = false } },
-      { label: 'Connexions', to: '/settings/credentials', droit: ['cles', 'bibliotheque', 'systeme'], onSelect: () => { open.value = false } },
       { label: 'Navigateurs', to: '/settings/browsers', onSelect: () => { open.value = false } },
       { label: 'FIFO', to: '/settings/fifo', droit: ['systeme'], onSelect: () => { open.value = false } },
       { label: 'Partages', to: '/settings/partages', droit: ['partages'], onSelect: () => { open.value = false } },
@@ -170,8 +171,8 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     <template v-if="isAuthenticated">
       <NotificationsSlideover />
       <DeviceSlideover />
-      <!-- tout /spotify répond 403 quand un admin a coupé Spotify à ce compte -->
-      <DeviceSpotifySlideover v-if="!librairiesCoupees.includes('spotify')" />
+      <!-- tout /spotify répond 403 quand Spotify est fermé à ce compte (coupé, masqué ou sans compte) -->
+      <DeviceSpotifySlideover v-if="!librairiesFermees.includes('spotify')" />
       <DeviceAddSlideover />
       <LecteurSlideover />
       <LecteurQueueSlideover />

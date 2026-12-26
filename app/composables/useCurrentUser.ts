@@ -1,5 +1,5 @@
 import { createSharedComposable } from '@vueuse/core'
-import { GetUserProfile } from '@/src/api/user'
+import { GetUserProfile, getMesLibrairies, fermees } from '@/src/api/user'
 import type { Droit } from '@/src/api/admin'
 
 export interface CurrentUser {
@@ -36,17 +36,18 @@ const _useCurrentUser = () => {
   // Lus dans GET /user et pas dans le jeton : un admin les change sans reconnexion.
   // null : pas encore lus, ou serveur d'avant les droits (alors seul isAdmin compte).
   const droits = ref<Droit[] | null>(null)
-  /** Librairies qu'un admin a coupées à ce compte (ou à ce jeton) ; [] : toutes ouvertes */
-  const librairiesCoupees = ref<string[]>([])
+  /** Librairies fermées à ce compte (coupées par un admin, masquées, ou sans compte) ; [] : toutes ouvertes */
+  const librairiesFermees = ref<string[]>([])
   const nuxtApp = useNuxtApp()
-  let lecture: Promise<{ droits: Droit[] | null, coupees: string[] } | null> | null = null
+  let lecture: Promise<{ droits: Droit[] | null, fermees: string[] } | null> | null = null
   /** Ce que dit le serveur, sans attendre `droits` (le middleware passe avant l'hydratation) */
   function chargerDroits() {
     if (!token.value) return Promise.resolve(null)
-    lecture ??= GetUserProfile()
-      .then(u => ({
+    lecture ??= Promise.all([GetUserProfile(), getMesLibrairies().catch(() => null)])
+      .then(([u, mes]) => ({
         droits: Array.isArray(u?.droits) ? u.droits as Droit[] : null,
-        coupees: Array.isArray(u?.librairies_coupees) ? u.librairies_coupees as string[] : []
+        // serveur d'avant /user/librairies (404) : seulement ce qu'un admin a coupé
+        fermees: mes ? fermees(mes) : Array.isArray(u?.librairies_coupees) ? u.librairies_coupees as string[] : []
       }))
       .catch(() => {
         lecture = null
@@ -60,7 +61,7 @@ const _useCurrentUser = () => {
       void chargerDroits().then((p) => {
         const poser = () => {
           droits.value = p?.droits ?? null
-          librairiesCoupees.value = p?.coupees ?? []
+          librairiesFermees.value = p?.fermees ?? []
         }
         // pas pendant l'hydratation : le HTML du serveur, rendu sans droits, doit correspondre au premier rendu
         if (nuxtApp.isHydrating) nuxtApp.hooks.hookOnce('app:suspense:resolve', poser)
@@ -72,7 +73,7 @@ const _useCurrentUser = () => {
   /** Admin, ou l'un de ces droits ; sans droit, admin seulement (comme droit() du serveur) */
   const peut = (...d: Droit[]) => isAdmin.value || d.some(x => droits.value?.includes(x))
 
-  return { user, isAdmin, token, droits, librairiesCoupees, peut, chargerDroits }
+  return { user, isAdmin, token, droits, librairiesFermees, peut, chargerDroits }
 }
 
 export const useCurrentUser = createSharedComposable(_useCurrentUser)
