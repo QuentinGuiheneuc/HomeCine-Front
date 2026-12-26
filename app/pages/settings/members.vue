@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { h, resolveComponent, ref, computed, onMounted } from 'vue'
+import type { AxiosError } from 'axios'
 import http from '@/src/lib/https'
+import { getDroits, getJetons, putDroitsCompte, putDroitsJeton, type Droit, type DroitInfo, type JetonLongueDuree } from '@/src/api/admin'
 
 definePageMeta({ middleware: 'admin' })
 
@@ -19,11 +21,56 @@ const isOpen = ref(false)
 const isRevokeOpen = ref(false)
 const revokeUser   = ref<any>(null)
 
-const emptyForm = () => ({ id: null as number | null, name: '', email: '', type: 'user', password: '' })
+const emptyForm = () => ({ id: null as number | null, name: '', email: '', type: 'user', password: '', droits: [] as Droit[] })
 const form = ref(emptyForm())
 const isEditing = computed(() => form.value.id != null)
 
+/* ── Droits (HomeCine-Serv docs/droits.md) : null tant que le serveur ne les connaît pas ── */
+const catalogue = ref<DroitInfo[] | null>(null)
+const jetons = ref<JetonLongueDuree[] | null>(null)
+const jetonBusy = ref<number | null>(null)
+
+async function loadDroits() {
+  const [c, j] = await Promise.all([getDroits().catch(() => null), getJetons().catch(() => null)])
+  catalogue.value = c
+  jetons.value = j
+}
+
+/** Nouvelle liste, ou null si l'admin renonce : `lecteurs` et `maj` exécutent du code sur le serveur */
+function basculer(liste: Droit[], d: DroitInfo, coche: boolean, jeton: boolean): Droit[] | null {
+  if (!coche) return liste.filter(x => x !== d.id)
+  if ((d.id === 'lecteurs' || d.id === 'maj') && !confirm(
+    `« ${d.label} » permet d'exécuter du code sur le serveur : à n'accorder qu'à qui on confierait un compte admin${jeton ? ', et pas à un jeton valable un an' : ''}. Continuer ?`
+  )) return null
+  return [...liste, d.id]
+}
+
+function cocherCompte(d: DroitInfo, coche: boolean) {
+  const l = basculer(form.value.droits, d, coche, false)
+  if (l) form.value.droits = l
+}
+
+/** Enregistré dès la case cochée */
+async function cocherJeton(j: JetonLongueDuree, d: DroitInfo, coche: boolean) {
+  const l = basculer(j.droits, d, coche, true)
+  if (!l) return
+  jetonBusy.value = j.id
+  try {
+    j.droits = await putDroitsJeton(j.id, l)
+  } catch (err) {
+    const manquants = (err as AxiosError<{ manquants?: string[] }>).response?.data?.manquants
+    toast.add({
+      title: 'Droits du jeton non enregistrés',
+      description: manquants?.length ? `Son compte n'a pas : ${manquants.join(', ')}` : undefined,
+      color: 'error'
+    })
+  } finally {
+    jetonBusy.value = null
+  }
+}
+
 async function loadUsers() {
+  void loadDroits() // un droit retiré à un compte l'est aussi à ses jetons : relus avec les comptes
   try {
     pending.value = true
 
@@ -71,7 +118,8 @@ function openEdit(user: any) {
     name: user.name,
     email: user.email,
     type: user.type,
-    password: ''
+    password: '',
+    droits: [...(user.droits ?? [])]
   }
 
   isOpen.value = true
@@ -88,6 +136,8 @@ async function saveUser() {
         type: form.value.type,
         password: form.value.password || undefined
       })
+      // `droits` remplace toute la liste ; un admin les a tous, rien à envoyer pour lui
+      if (catalogue.value && form.value.type !== 'admin') await putDroitsCompte(form.value.id!, form.value.droits)
 
       toast.add({
         title: 'User updated',
@@ -138,6 +188,7 @@ async function revokeToken() {
       color: 'warning'
     })
     isRevokeOpen.value = false
+    void loadDroits() // ses jetons longue durée sont révoqués avec ses sessions
   } catch (err) {
     console.error(err)
     toast.add({ title: 'Failed to revoke token', color: 'error' })
@@ -200,6 +251,16 @@ const columns = [
         color:   type === 'admin' ? 'error' : 'success',
         variant: 'subtle'
       })
+    }
+  },
+  {
+    id: 'droits',
+    header: 'Droits',
+    cell: ({ row }: { row: { original: { type?: string, droits?: Droit[] } } }) => {
+      if (!catalogue.value) return '-'
+      if (row.original.type === 'admin') return 'tous'
+      const d: Droit[] = row.original.droits ?? []
+      return catalogue.value.filter(c => d.includes(c.id)).map(c => c.label).join(', ') || '-'
     }
   },
   {
@@ -293,6 +354,59 @@ const columns = [
         :loading="pending"
       />
     </UPageCard>
+
+    <!-- Jetons longue durée (Home Assistant…) : jamais plus de droits que leur compte -->
+    <template v-if="catalogue && jetons">
+      <UPageCard
+        title="Jetons longue durée"
+        description="Intégrations comme Home Assistant. Un jeton n'a que les droits cochés ici ; grisé : son compte n'a pas ce droit."
+        variant="naked"
+        class="mt-6 mb-4"
+      />
+
+      <UPageCard
+        variant="subtle"
+        :ui="{ container: 'p-4 gap-y-3' }"
+      >
+        <p
+          v-if="!jetons.length"
+          class="text-sm text-dimmed italic"
+        >
+          Aucun jeton longue durée.
+        </p>
+        <div
+          v-for="j in jetons"
+          :key="j.id"
+          class="space-y-2 px-2 py-2 rounded-md bg-muted/30"
+        >
+          <div class="flex items-center gap-2 text-sm">
+            <UIcon
+              name="i-lucide-key-round"
+              class="size-4 text-dimmed shrink-0"
+            />
+            <span class="font-medium truncate">
+              {{ j.name }}
+            </span>
+            <span class="text-dimmed truncate">
+              {{ j.email }}
+            </span>
+            <span class="ms-auto text-xs text-dimmed shrink-0">
+              expire le {{ new Date(j.expires_at * 1000).toLocaleDateString() }}
+            </span>
+          </div>
+          <div class="flex flex-wrap gap-x-4 gap-y-1">
+            <UCheckbox
+              v-for="d in catalogue"
+              :key="d.id"
+              :label="d.label"
+              :model-value="j.droits.includes(d.id)"
+              :disabled="!j.droits_compte.includes(d.id) || jetonBusy === j.id"
+              @update:model-value="(v) => cocherJeton(j, d, v === true)"
+            />
+          </div>
+        </div>
+      </UPageCard>
+    </template>
 
     <UModal v-model:open="isOpen">
       <template #content>
@@ -426,6 +540,33 @@ const columns = [
               title="Standard access"
               description="This account will only have access to standard user features."
             />
+          </div>
+
+          <!-- DROITS (docs/droits.md du serveur) : un compte neuf n'en a aucun -->
+          <div
+            v-if="catalogue && isEditing"
+            class="space-y-4"
+          >
+            <div class="border-b border-default pb-2">
+              <h3 class="font-semibold text-base">
+                Droits
+              </h3>
+
+              <p class="text-sm text-muted">
+                En plus de ce qu'a tout compte connecté. Un admin les a tous. Valent dès sa requête suivante.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <UCheckbox
+                v-for="d in catalogue"
+                :key="d.id"
+                :label="d.label"
+                :model-value="form.type === 'admin' || form.droits.includes(d.id)"
+                :disabled="form.type === 'admin'"
+                @update:model-value="(v) => cocherCompte(d, v === true)"
+              />
+            </div>
           </div>
 
           <!-- SETTINGS -->

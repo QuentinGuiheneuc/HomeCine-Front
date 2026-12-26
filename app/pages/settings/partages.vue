@@ -8,7 +8,7 @@ import {
 import { getRoots } from '@/src/api/library'
 import { appConfig } from '@/src/config'
 
-definePageMeta({ middleware: 'admin' })
+definePageMeta({ middleware: 'admin', droit: 'partages' })
 
 const toast = useToast()
 const pending = ref(false)

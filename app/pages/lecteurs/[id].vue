@@ -19,8 +19,9 @@ import type { Fifo } from '@/src/api/fifo'
 const toast = useToast()
 const route = useRoute()
 const router = useRouter()
-// sauvegarde réservée aux admins côté serveur (403 sinon) ; start/stop restent à tous
-const { isAdmin } = useCurrentUser()
+// sauvegarde : droit `lecteurs` côté serveur (403 sinon) ; `eq_lecteur` seul n'envoie que
+// le profil EQ ({ conf_eq } sans autre champ, sinon c'est `lecteurs` qui est demandé) ; start/stop restent à tous
+const { peut } = useCurrentUser()
 
 const id = Number(route.params.id)
 
@@ -175,15 +176,18 @@ watch(() => cfg.value.typeStream, ensureSubConfigs)
 
 async function onSave() {
   if (!lecteur.value) return
+  const profil = confEqEnabled.value ? lecteur.value.conf_eq ?? null : null
   try {
     saving.value = true
-    await updateLecteur(id, {
-      name: lecteur.value.name,
-      type: lecteur.value.type,
-      config: cfg.value,
-      conf_eq: confEqEnabled.value ? lecteur.value.conf_eq ?? null : null,
-      autostart: lecteur.value.isStarting
-    })
+    await updateLecteur(id, peut('lecteurs')
+      ? {
+          name: lecteur.value.name,
+          type: lecteur.value.type,
+          config: cfg.value,
+          conf_eq: profil,
+          autostart: lecteur.value.isStarting
+        }
+      : { conf_eq: profil })
     toast.add({ title: 'Sauvegardé', color: 'success' })
     await fetchOne()
   } catch {
@@ -277,12 +281,12 @@ onMounted(async () => {
           <UButton v-else color="amber" variant="ghost" @click="onStop">⏹ Stop</UButton>
 
           <UButton
-            v-if="isAdmin"
+            v-if="peut('lecteurs', 'eq_lecteur')"
             color="primary"
             :loading="saving"
             @click="onSave"
           >
-            Sauvegarder
+            {{ peut('lecteurs') ? 'Sauvegarder' : 'Enregistrer le profil EQ' }}
           </UButton>
         </div>
       </div>

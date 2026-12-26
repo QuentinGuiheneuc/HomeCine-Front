@@ -11,8 +11,8 @@ import {
 import LecteurCreateModal from '@/components/lecteur/LecteurCreateModal.vue'
 
 const toast = useToast()
-// créer, modifier, supprimer : réservé aux admins côté serveur (403 sinon) ; start/stop restent à tous
-const { isAdmin } = useCurrentUser()
+// créer, modifier, supprimer : droit `lecteurs` côté serveur (403 sinon) ; start/stop restent à tous
+const { peut } = useCurrentUser()
 
 /* Modale de création (tout le flux passe par là) */
 const isNewOpen = ref(false)
@@ -142,7 +142,7 @@ onMounted(fetchLecteurs)
       <template #right>
         <div class="flex items-center gap-2">
           <UButton
-            v-if="isAdmin"
+            v-if="peut('lecteurs')"
             icon="i-lucide-plus"
             color="primary"
             @click="isNewOpen = true"
@@ -219,10 +219,10 @@ onMounted(fetchLecteurs)
                   variant="ghost"
                   color="neutral"
                 >
-                  {{ isAdmin ? 'Éditer' : 'Voir' }}
+                  {{ peut('lecteurs') ? 'Éditer' : 'Voir' }}
                 </UButton>
                 <UButton
-                  v-if="isAdmin"
+                  v-if="peut('lecteurs')"
                   size="xs"
                   color="red"
                   variant="ghost"

@@ -21,7 +21,9 @@ import {
 } from '@/src/api/library'
 import { useProtocols, type ProtocolView } from '@/composables/useProtocols'
 
-definePageMeta({ middleware: 'admin' })
+// clés et comptes : droit `cles` ; dossiers racines : `bibliotheque` ; tous les tokens Spotify : admin
+definePageMeta({ middleware: 'admin', droit: ['cles', 'bibliotheque'] })
+const { isAdmin, peut } = useCurrentUser()
 
 const toast   = useToast()
 const pending = ref(false)
@@ -336,7 +338,7 @@ async function loadLibrespot() {
   try {
     const [mine, all] = await Promise.all([
       getLibrespotState().catch(() => null),
-      getAllLibrespot().catch(() => [] as LibrespotState[]),
+      isAdmin.value ? getAllLibrespot().catch(() => [] as LibrespotState[]) : [],
     ])
     lsState.value = mine
     lsAll.value = all
@@ -438,7 +440,14 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
       class="mb-4"
     >
       <div class="flex gap-2 lg:ms-auto">
-        <UButton label="Clés d'application" color="neutral" variant="soft" icon="i-lucide-settings-2" @click="openKeys()" />
+        <UButton
+          v-if="peut('cles')"
+          label="Clés d'application"
+          color="neutral"
+          variant="soft"
+          icon="i-lucide-settings-2"
+          @click="openKeys()"
+        />
         <UButton label="Actualiser" color="neutral" icon="i-lucide-refresh-cw" :loading="pending" @click="load" />
       </div>
     </UPageCard>
@@ -474,6 +483,7 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
               {{ p.connected ? 'Connecté' : 'Non connecté' }}
             </UBadge>
             <UButton
+              v-if="peut('cles')"
               icon="i-lucide-settings-2" size="xs" color="neutral" variant="ghost"
               title="Clés d'application"
               @click="openKeys(p.provider)"
@@ -508,7 +518,7 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
             <span class="truncate flex-1">{{ a.user || a.label || `Compte #${a.id ?? i + 1}` }}</span>
             <UBadge v-if="a.isDefault" color="success" variant="subtle" size="xs" label="Défaut" />
             <UButton
-              v-else-if="a.id != null"
+              v-else-if="a.id != null && peut('cles')"
               icon="i-lucide-star" size="2xs" color="neutral" variant="ghost"
               :loading="accountBusy === `def:${a.id}`"
               class="opacity-0 group-hover:opacity-100 transition-opacity"
@@ -516,7 +526,7 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
               @click="makeDefault(a)"
             />
             <UButton
-              v-if="a.id != null"
+              v-if="a.id != null && peut('cles')"
               icon="i-lucide-unplug" size="2xs" color="error" variant="ghost"
               :loading="accountBusy === `del:${a.id}`"
               class="opacity-0 group-hover:opacity-100 transition-opacity"
@@ -528,7 +538,7 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
         <p v-else class="text-sm text-dimmed italic">Aucun compte lié.</p>
 
         <!-- Bouton de connexion -->
-        <div class="pt-1">
+        <div v-if="peut('cles')" class="pt-1">
           <UButton
             :icon="p.provider === 'spotify' ? 'mdi:spotify' : p.provider === 'deezer' ? 'i-simple-icons-deezer' : 'i-lucide-plug'"
             :color="p.connected ? 'neutral' : 'primary'"
@@ -583,7 +593,12 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
       </UPageCard>
 
       <!-- Tous les tokens (admin) -->
-      <UPageCard variant="subtle" class="lg:col-span-3" :ui="{ container: 'p-4 gap-y-3' }">
+      <UPageCard
+        v-if="isAdmin"
+        variant="subtle"
+        class="lg:col-span-3"
+        :ui="{ container: 'p-4 gap-y-3' }"
+      >
         <div class="flex items-center justify-between">
           <p class="text-sm font-medium flex items-center gap-2"><UIcon name="i-lucide-users" class="size-4 text-primary" />Tous les tokens<UBadge color="neutral" variant="subtle" size="xs">{{ lsAll.length }}</UBadge></p>
         </div>
@@ -701,6 +716,7 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
             <UIcon name="i-lucide-folder" class="size-4 text-dimmed shrink-0" />
             <span class="truncate flex-1 font-mono">{{ r }}</span>
             <UButton
+              v-if="peut('bibliotheque')"
               icon="i-lucide-trash-2" size="2xs" color="error" variant="ghost"
               :disabled="rootsBusy"
               class="opacity-0 group-hover:opacity-100 transition-opacity"
@@ -711,7 +727,7 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
         <p v-else class="text-sm text-dimmed italic">Aucun dossier configuré.</p>
 
         <!-- Ajout -->
-        <div class="flex items-center gap-2 pt-1">
+        <div v-if="peut('bibliotheque')" class="flex items-center gap-2 pt-1">
           <UInput v-model="newRoot" placeholder="/data/music" class="flex-1" @keyup.enter="onAddRoot" />
           <UButton icon="i-lucide-plus" color="primary" :loading="rootsBusy" :disabled="!newRoot.trim()" @click="onAddRoot">Ajouter</UButton>
         </div>

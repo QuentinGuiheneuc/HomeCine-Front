@@ -7,10 +7,11 @@ import DeviceAddSlideover from '~/components/DeviceAddSlideover.vue'
 import LecteurSlideover from '~/components/LecteurSlideover.vue'
 import LecteurQueueSlideover from '~/components/LecteurQueueSlideover.vue'
 import SidebarPlayer from '~/components/SidebarPlayer.vue'
+import type { Droit } from '@/src/api/admin'
 
 const { menue } = useDashboard()
 const { isAuthenticated } = useAuth()
-const { isAdmin } = useCurrentUser()
+const { peut } = useCurrentUser()
 const { isEnabled: isProtocolEnabled } = useProtocols()
 const open = menue
 
@@ -19,17 +20,16 @@ const links = computed<NavigationMenuItem[][]>(() => {
     { label: 'General', to: '/settings', exact: true, onSelect: () => { open.value = false } },
     { label: 'Notifications', to: '/settings/notifications', onSelect: () => { open.value = false } },
     { label: 'Security', to: '/settings/security', onSelect: () => { open.value = false } },
-    ...(isAdmin.value
-      ? [
-          { label: 'Members', to: '/settings/members', onSelect: () => { open.value = false } },
-          // { label: 'Spotify',     to: '/settings/spotify', icon: 'logos:spotify-icon', onSelect: () => { open.value = false } },
-          { label: 'Connexions', to: '/settings/credentials', onSelect: () => { open.value = false } },
-          { label: 'Navigateurs', to: '/settings/browsers', onSelect: () => { open.value = false } },
-          { label: 'FIFO', to: '/settings/fifo', onSelect: () => { open.value = false } },
-          { label: 'Partages', to: '/settings/partages', onSelect: () => { open.value = false } },
-          { label: 'Mise à jour', to: '/settings/update', onSelect: () => { open.value = false } }
-        ]
-      : [])
+    // `droit` : ouvert aussi à qui a l'un de ces droits (comme le definePageMeta de la page) ; sans, admin seulement
+    ...([
+      { label: 'Members', to: '/settings/members', onSelect: () => { open.value = false } },
+      // { label: 'Spotify',     to: '/settings/spotify', icon: 'logos:spotify-icon', onSelect: () => { open.value = false } },
+      { label: 'Connexions', to: '/settings/credentials', droit: ['cles', 'bibliotheque'], onSelect: () => { open.value = false } },
+      { label: 'Navigateurs', to: '/settings/browsers', onSelect: () => { open.value = false } },
+      { label: 'FIFO', to: '/settings/fifo', onSelect: () => { open.value = false } },
+      { label: 'Partages', to: '/settings/partages', droit: ['partages'], onSelect: () => { open.value = false } },
+      { label: 'Mise à jour', to: '/settings/update', droit: ['maj'], onSelect: () => { open.value = false } }
+    ] as (NavigationMenuItem & { droit?: Droit[] })[]).filter(l => peut(...l.droit ?? []))
   ]
   return [[
     { label: 'Maison', icon: 'i-lucide-house', to: '/', onSelect: () => { open.value = false } },

@@ -1,5 +1,45 @@
 import http from '../lib/https'
 
+/* ── Droits accordés par un admin (HomeCine-Serv docs/droits.md) ──────────── */
+
+export type Droit = 'eq_lecteur' | 'bibliotheque' | 'cles' | 'partages' | 'lecteurs' | 'maj'
+
+export interface DroitInfo {
+  id: Droit
+  label: string
+}
+
+export interface JetonLongueDuree {
+  id: number
+  name: string
+  created_at: number // secondes epoch
+  expires_at: number // secondes epoch
+  user_id: number
+  email: string
+  droits: Droit[]
+  /** ceux de son compte : un jeton n'en a jamais d'autres */
+  droits_compte: Droit[]
+}
+
+export async function getDroits(): Promise<DroitInfo[]> {
+  return (await http.get('/admin/droits')).data
+}
+
+/** `droits` remplace toute la liste */
+export async function putDroitsCompte(userId: number, droits: Droit[]): Promise<Droit[]> {
+  return (await http.put(`/admin/users/${userId}/droits`, { droits })).data.droits
+}
+
+/** Jetons longue durée de tous les comptes */
+export async function getJetons(): Promise<JetonLongueDuree[]> {
+  return (await http.get('/admin/tokens')).data
+}
+
+/** 400 { error, manquants } si le compte n'a pas l'un de ces droits */
+export async function putDroitsJeton(id: number, droits: Droit[]): Promise<Droit[]> {
+  return (await http.put(`/admin/tokens/${id}/droits`, { droits })).data.droits
+}
+
 export interface BrowserSession {
   id: number
   browser_id: string

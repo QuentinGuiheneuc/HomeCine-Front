@@ -11,7 +11,7 @@ import {
   type OtaDepot, type OtaClient, type OtaEtape, type OtaOption, type OtaInstallSuivi
 } from '@/src/api/ota'
 
-definePageMeta({ middleware: 'admin' })
+definePageMeta({ middleware: 'admin', droit: 'maj' })
 
 const toast   = useToast()
 const pending = ref(false)

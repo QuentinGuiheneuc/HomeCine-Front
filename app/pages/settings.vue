@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
+import type { Droit } from '@/src/api/admin'
 
-const { isAdmin } = useCurrentUser()
+const { peut } = useCurrentUser()
 
 const baseLinks: NavigationMenuItem[] = [
   { label: 'General',       icon: 'i-lucide-user',   to: '/settings', exact: true },
@@ -10,18 +11,19 @@ const baseLinks: NavigationMenuItem[] = [
   { label: 'Raccourcis', icon: 'i-lucide-keyboard', to: '/settings/raccourcis' },
 ]
 
-const adminLinks: NavigationMenuItem[] = [
+// `droit` : ouvert aussi à qui a l'un de ces droits (comme le definePageMeta de la page) ; sans, admin seulement
+const adminLinks: (NavigationMenuItem & { droit?: Droit[] })[] = [
   { label: 'Members',     icon: 'i-lucide-users',   to: '/settings/members' },
   // { label: 'Spotify',     icon: 'logos:spotify-icon', to: '/settings/spotify' },
-  { label: 'Connexions', icon: 'i-lucide-key-round', to: '/settings/credentials' },
+  { label: 'Connexions', icon: 'i-lucide-key-round', to: '/settings/credentials', droit: ['cles', 'bibliotheque'] },
   { label: 'Navigateurs', icon: 'i-lucide-monitor', to: '/settings/browsers' },
   { label: 'FIFO', icon: 'i-lucide-file-audio', to: '/settings/fifo' },
-  { label: 'Partages', icon: 'i-lucide-network', to: '/settings/partages' },
-  { label: 'Mise à jour', icon: 'i-lucide-refresh-cw', to: '/settings/update' }
+  { label: 'Partages', icon: 'i-lucide-network', to: '/settings/partages', droit: ['partages'] },
+  { label: 'Mise à jour', icon: 'i-lucide-refresh-cw', to: '/settings/update', droit: ['maj'] }
 ]
 
 const links = computed<NavigationMenuItem[][]>(() => [
-  isAdmin.value ? [...baseLinks, ...adminLinks] : baseLinks,
+  [...baseLinks, ...adminLinks.filter(l => peut(...l.droit ?? []))],
   []
 ])
 </script>

@@ -1,4 +1,6 @@
 import { createSharedComposable } from '@vueuse/core'
+import { GetUserProfile } from '@/src/api/user'
+import type { Droit } from '@/src/api/admin'
 
 export interface CurrentUser {
   id: number
@@ -31,7 +33,40 @@ const _useCurrentUser = () => {
     return user.value.type === 'admin' || user.value.admin === 1
   })
 
-  return { user, isAdmin, token }
+  // Lus dans GET /user et pas dans le jeton : un admin les change sans reconnexion.
+  // null : pas encore lus, ou serveur d'avant les droits (alors seul isAdmin compte).
+  const droits = ref<Droit[] | null>(null)
+  const nuxtApp = useNuxtApp()
+  let lecture: Promise<Droit[] | null> | null = null
+  /** Ceux que dit le serveur, sans attendre `droits` (le middleware passe avant l'hydratation) */
+  function chargerDroits() {
+    if (!token.value) return Promise.resolve(null)
+    lecture ??= GetUserProfile()
+      .then(u => (Array.isArray(u?.droits) ? u.droits as Droit[] : null))
+      .catch(() => {
+        lecture = null
+        return null
+      })
+    return lecture
+  }
+  if (import.meta.client) {
+    watch(token, (t) => {
+      lecture = null
+      if (!t) droits.value = null
+      else void chargerDroits().then((d) => {
+        // pas pendant l'hydratation : le HTML du serveur, rendu sans droits, doit correspondre au premier rendu
+        if (!nuxtApp.isHydrating) droits.value = d
+        else nuxtApp.hooks.hookOnce('app:suspense:resolve', () => {
+          droits.value = d
+        })
+      })
+    }, { immediate: true })
+  }
+
+  /** Admin, ou l'un de ces droits ; sans droit, admin seulement (comme droit() du serveur) */
+  const peut = (...d: Droit[]) => isAdmin.value || d.some(x => droits.value?.includes(x))
+
+  return { user, isAdmin, token, droits, peut, chargerDroits }
 }
 
 export const useCurrentUser = createSharedComposable(_useCurrentUser)
