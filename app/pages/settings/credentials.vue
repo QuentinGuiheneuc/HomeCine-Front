@@ -359,6 +359,8 @@ async function onRemoveRoot(root: string) {
 
 /* ── Protocoles audio / services (Snapcast / VBAN / DLNA…) ───────────────── */
 const { protocols, setEnabled } = useProtocols()
+// Socket ouvert tant que la page est affichée : RES.Services y tient la liste à jour.
+useDeviceControlWs()
 const protocolBusy = ref<string | null>(null)
 
 async function toggleProtocol(p: ProtocolView, value: boolean) {

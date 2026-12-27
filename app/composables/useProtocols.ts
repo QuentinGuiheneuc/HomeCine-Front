@@ -1,6 +1,7 @@
 import { createSharedComposable } from '@vueuse/core'
 import { getServices, setServiceEnabled, type Service } from '@/src/api/services'
 import { SUPPORTED_PROTOCOLS } from '@/src/api/protocols'
+import { onDeviceControl } from './useDeviceControlWs'
 
 /**
  * État des services/protocoles audio, partagé pour toute l'app
@@ -34,6 +35,17 @@ const _useProtocols = () => {
     watch(token, (t) => {
       if (t) refresh()
     }, { immediate: true })
+
+    /* /controlOfDevice pousse la liste complète (même forme que GET /services) à l'ouverture
+       puis à chaque changement, et annonce un service arrêté ou redémarré (ni gardé ni renvoyé). */
+    const toast = useToast()
+    const COULEUR: Record<string, 'warning' | 'success'> = { 'service.arrete': 'warning', 'service.demarre': 'success' }
+    onScopeDispose(onDeviceControl((m) => {
+      if (m?.method === 'RES.Services' && Array.isArray(m.msg)) services.value = m.msg
+      else if (m?.method === 'Notification' && m.msg?.title) {
+        toast.add({ title: m.msg.title, description: m.msg.body, color: COULEUR[m.msg.type] ?? 'neutral', icon: 'i-lucide-server' })
+      }
+    }))
   }
 
   /** Liste enrichie (icône/description depuis les métadonnées connues) */

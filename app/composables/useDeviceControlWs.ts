@@ -28,6 +28,9 @@ let _refCount = 0
 // automatique ne tourne que tant qu'un composant utilise le socket.
 const _ws = createWs(() => wsProxyUrl('controlOfDevice'), { reconnect: () => _refCount > 0, authError: 'Control.AuthError' })
 
+/** S'abonne sans ouvrir le socket (aucun cycle de vie) : reçoit les messages tant qu'une page l'a ouvert. */
+export const onDeviceControl = _ws.on
+
 // ── Composable public ────────────────────────────────────────────────────────
 export function useDeviceControlWs() {
   /**
