@@ -6,6 +6,8 @@ import { useToast, useDashboard } from '#imports'
 
 /* Dashboard state */
 const { DeviceAddSlideover } = useDashboard()
+// POST /objet/add : droit `systeme` ; la recherche reste ouverte à tous
+const { peut } = useCurrentUser()
 const toast = useToast()
 
 /* WS */
@@ -524,7 +526,13 @@ const DeviceAddSlideoverToggle = () => {
               </div>
 
               <div class="flex items-center gap-2">
-                <UButton v-if="!d.exists" size="xs" color="primary" variant="solid" @click="addToDb(d)">
+                <UButton
+                  v-if="!d.exists && peut('systeme')"
+                  size="xs"
+                  color="primary"
+                  variant="solid"
+                  @click="addToDb(d)"
+                >
                   Ajouter
                 </UButton>
               </div>

@@ -46,6 +46,9 @@ const id = Number(route.params.id)
 const hp = computed<Hp | null>(() => (device.value?.ip ? { ip: device.value.ip, port: device.value.port } : null))
 // Editable = /etc/asound.conf autogénéré
 const isManaged = computed(() => cfg.value?.managed !== false)
+// écrire ALSA et ajouter un snapclient : droit `systeme` (403 sinon) ; lire, démarrer, arrêter : tous
+const { peut } = useCurrentUser()
+const editable = computed(() => isManaged.value && peut('systeme'))
 
 // Working global fields (UX simple)
 const setDefaultPcm = ref<string>('')
@@ -91,6 +94,7 @@ async function fetchAll() {
       !cleanedCtlDefaultCard
       && cfg.value
       && cfg.value.managed !== false
+      && peut('systeme')
       && (cfg.value as Record<string, unknown>).ctlDefaultCard !== undefined
     ) {
       const cleaned = structuredClone(cfg.value) as Cfg & Record<string, unknown>
@@ -603,8 +607,26 @@ onMounted(async () => {
           <UButton size="xs" variant="ghost" icon="i-lucide-arrow-left" @click="router.push('/devices')">Retour</UButton>
           <template v-if="!ongletHp">
             <UButton size="xs" variant="ghost" icon="i-lucide-refresh-ccw" @click="fetchAll">Rafraîchir</UButton>
-            <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-rotate-ccw" @click="rollbackAsound">Rollback</UButton>
-            <UButton size="xs" color="primary" icon="i-lucide-check" @click="applyAsound">Apply</UButton>
+            <UButton
+              v-if="peut('systeme')"
+              size="xs"
+              variant="ghost"
+              color="neutral"
+              icon="i-lucide-rotate-ccw"
+              @click="rollbackAsound"
+            >
+              Rollback
+            </UButton>
+            <!-- onglet Snapcats : Apply enregistre les snapclients (/snap/save, ouvert à tous) -->
+            <UButton
+              v-if="tab === 'snapcats' || peut('systeme')"
+              size="xs"
+              color="primary"
+              icon="i-lucide-check"
+              @click="applyAsound"
+            >
+              Apply
+            </UButton>
           </template>
         </div>
       </div>
@@ -656,7 +678,7 @@ onMounted(async () => {
           <UButton size="sm" variant="ghost" icon="i-lucide-wand-2" @click="() => { tab='bus'; bus.autoFillBus() }">
             Auto BUS (A puis B)
           </UButton>
-          <UButton size="sm" variant="ghost" icon="i-lucide-save" :disabled="!isManaged" @click="bus.saveBusPcm">
+          <UButton size="sm" variant="ghost" icon="i-lucide-save" :disabled="!editable" @click="bus.saveBusPcm">
             Sauver BUS
           </UButton>
 
@@ -666,7 +688,7 @@ onMounted(async () => {
           <UButton size="sm" variant="ghost" icon="i-lucide-grid-2x2" @click="() => { tab='zones'; setZonesAuto(4); }">
             Auto 4 zones
           </UButton>
-          <UButton size="sm" variant="ghost" icon="i-lucide-save" :disabled="!isManaged" @click="saveZones">
+          <UButton size="sm" variant="ghost" icon="i-lucide-save" :disabled="!editable" @click="saveZones">
             Sauver zones
           </UButton>
         </div>
@@ -718,7 +740,7 @@ onMounted(async () => {
       v-if="tab==='bus'"
       :bus="bus"
       :usb-options-by-path="usbOptionsByPath"
-      :is-managed="isManaged"
+      :is-managed="editable"
     />
 
     <!-- ZONES -->
@@ -730,7 +752,7 @@ onMounted(async () => {
             <UButton size="xs" variant="ghost" icon="i-lucide-plus" @click="addZone">Ajouter</UButton>
             <UButton size="xs" variant="ghost" icon="i-lucide-wand-2" @click="setZonesAuto(2)">Auto 2</UButton>
             <UButton size="xs" variant="ghost" icon="i-lucide-wand-2" @click="setZonesAuto(4)">Auto 4</UButton>
-            <UButton size="xs" variant="ghost" icon="i-lucide-save" :disabled="!isManaged" @click="saveZones">
+            <UButton size="xs" variant="ghost" icon="i-lucide-save" :disabled="!editable" @click="saveZones">
               Sauver
             </UButton>
           </div>
@@ -812,7 +834,7 @@ onMounted(async () => {
               variant="ghost"
               color="neutral"
               icon="i-lucide-trash-2"
-              :disabled="!isManaged"
+              :disabled="!editable"
               @click="() => deletePcm(editingName!)"
             >
               Suppr
@@ -896,7 +918,7 @@ onMounted(async () => {
         </div>
 
         <div class="flex justify-end">
-          <UButton size="sm" color="primary" icon="i-lucide-save" :disabled="!isManaged" @click="saveRoutePcm">
+          <UButton size="sm" color="primary" icon="i-lucide-save" :disabled="!editable" @click="saveRoutePcm">
             Sauver PCM
           </UButton>
         </div>
@@ -918,7 +940,7 @@ onMounted(async () => {
               <UButton size="2xs" variant="ghost" icon="i-lucide-pencil" @click="openPcmForEdit(p.name)">
                 Éditer
               </UButton>
-              <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-trash-2" :disabled="!isManaged" @click="deletePcm(p.name)">
+              <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-trash-2" :disabled="!editable" @click="deletePcm(p.name)">
                 Suppr
               </UButton>
             </div>
@@ -949,6 +971,7 @@ onMounted(async () => {
     <div v-if="tab==='snapcats'" class="space-y-4">
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <UPageCard
+          v-if="peut('systeme')"
           variant="subtle"
           :ui="{ container: 'p-4 gap-y-2' }"
           class="cursor-pointer border border-dashed border-default/60 hover:bg-default/20"
@@ -981,7 +1004,7 @@ onMounted(async () => {
             >
               {{ b.running ? 'Démarré' : 'Stoppé' }}
             </UBadge>
-            <UTooltip text="Retirer instance snap">
+            <UTooltip v-if="peut('systeme')" text="Retirer instance snap">
               <UButton
                 size="xs"
                 color="error"

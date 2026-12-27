@@ -10,6 +10,7 @@ const { isDeviceSlideoverOpen, activeDeviceKey, DeviceAddSlideover } = useDashbo
 }
 const toast  = useToast()
 const router = useRouter()
+const { peut } = useCurrentUser()
 
 /* ─── Types ──────────────────────────────────────────────────────────────── */
 
@@ -246,7 +247,15 @@ function refresh() {
             <span class="text-dimmed hidden sm:inline">{{ wsStatus }}</span>
           </div>
           <UButton icon="i-lucide-refresh-ccw" color="neutral" @click="refresh">Rafraichir</UButton>
-          <UButton icon="i-lucide-plus" color="primary" @click="DeviceAddSlideover = !DeviceAddSlideover">Ajouter</UButton>
+          <!-- POST /objet/add : droit `systeme` ; la recherche d'appareils reste ouverte -->
+          <UButton
+            v-if="peut('systeme')"
+            icon="i-lucide-plus"
+            color="primary"
+            @click="DeviceAddSlideover = !DeviceAddSlideover"
+          >
+            Ajouter
+          </UButton>
         </div>
       </template>
     </UDashboardNavbar>
