@@ -68,22 +68,28 @@ export function createWs(url: MaybeRefOrGetter<string>, options: UseWsOptions = 
     status.value = 'connecting'
     error.value = null
 
+    let sock: WebSocket
     try {
-      ws = new WebSocket(resolvedUrl)
+      sock = new WebSocket(resolvedUrl)
     } catch (e) {
       status.value = 'error'
       error.value = String(e)
       scheduleReconnect()
       return
     }
+    ws = sock
 
-    ws.onopen = () => {
+    // Après disconnect() puis connect(), les événements de l'ancienne socket arrivent quand la nouvelle est ouverte :
+    // ils l'effaceraient (ws = null) et en rouvriraient une de trop. `ws !== sock` : socket remplacée, on ignore.
+    sock.onopen = () => {
+      if (ws !== sock) return
       status.value = 'connected'
       error.value = null
-      onOpen?.(ws!)
+      onOpen?.(sock)
     }
 
-    ws.onmessage = (ev) => {
+    sock.onmessage = (ev) => {
+      if (ws !== sock) return
       let data: any
       try { data = JSON.parse(ev.data) } catch { data = ev.data }
       if (authError && data?.method === authError) {
@@ -97,12 +103,14 @@ export function createWs(url: MaybeRefOrGetter<string>, options: UseWsOptions = 
       handlers.forEach(h => h(data))
     }
 
-    ws.onerror = () => {
+    sock.onerror = () => {
+      if (ws !== sock) return
       status.value = 'error'
       error.value = 'Erreur WebSocket'
     }
 
-    ws.onclose = () => {
+    sock.onclose = () => {
+      if (ws !== sock) return
       ws = null
       if (status.value === 'idle') return
       status.value = 'disconnected'
