@@ -26,7 +26,8 @@ export function useSnapWs() {
 
   const { status, error, connect, disconnect, send, on } = useWs(
     () => wsProxyUrl('Snap'),
-    { reconnect: true, reconnectDelay: 2000 }
+    // le refus de jeton n'a pas d'id : sans `authError`, il partait aux handlers de notifications
+    { reconnect: true, reconnectDelay: 2000, authError: 'Snap.AuthError' }
   )
 
   // Dispatch : réponses aux requêtes (avec id) vs notifications serveur (sans id)

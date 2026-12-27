@@ -9,6 +9,7 @@
  *   const off = on(data => console.log(data))   // écoute les messages
  *   onMounted(connect)                           // connexion au montage
  */
+import { refreshAccessToken } from '@/src/lib/https'
 
 export type WsStatus = 'idle' | 'connecting' | 'connected' | 'disconnected' | 'error'
 
@@ -19,6 +20,8 @@ export interface UseWsOptions {
   reconnectDelay?: number
   /** Appelé dès que la connexion est ouverte */
   onOpen?: (ws: WebSocket) => void
+  /** Méthode du refus de jeton (ex. 'Snap.AuthError') : le serveur ferme ensuite (1008), on rouvre avec un jeton rafraîchi */
+  authError?: string
 }
 
 /**
@@ -30,7 +33,7 @@ export interface UseWsOptions {
  * pour repartir avec le token courant (il voyage dans l'URL).
  */
 export function createWs(url: MaybeRefOrGetter<string>, options: UseWsOptions = {}) {
-  const { reconnect = true, reconnectDelay = 2000, onOpen } = options
+  const { reconnect = true, reconnectDelay = 2000, onOpen, authError } = options
 
   const status = ref<WsStatus>('idle')
   const error = ref<string | null>(null)
@@ -38,6 +41,9 @@ export function createWs(url: MaybeRefOrGetter<string>, options: UseWsOptions = 
   const handlers = new Set<(data: any) => void>()
   let ws: WebSocket | null = null
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  /** Jeton refusé : rafraîchir avant de rouvrir ; `refus` d'affilée, 3 : session morte ou jeton révoqué, on arrête */
+  let rafraichir = false
+  let refus = 0
 
   // ── Helpers internes ───────────────────────────────────────────────────────
 
@@ -80,6 +86,14 @@ export function createWs(url: MaybeRefOrGetter<string>, options: UseWsOptions = 
     ws.onmessage = (ev) => {
       let data: any
       try { data = JSON.parse(ev.data) } catch { data = ev.data }
+      if (authError && data?.method === authError) {
+        // 'unavailable' : base du serveur indisponible, le jeton n'y est pour rien → réessayer avec le même
+        rafraichir = data.reason !== 'unavailable'
+        if (rafraichir) refus++
+        error.value = data.error ?? 'Authentification refusée'
+        return
+      }
+      refus = 0
       handlers.forEach(h => h(data))
     }
 
@@ -90,10 +104,19 @@ export function createWs(url: MaybeRefOrGetter<string>, options: UseWsOptions = 
 
     ws.onclose = () => {
       ws = null
-      if (status.value !== 'idle') {
-        status.value = 'disconnected'
-        scheduleReconnect()
+      if (status.value === 'idle') return
+      status.value = 'disconnected'
+      if (!rafraichir) return scheduleReconnect()
+      rafraichir = false
+      if (refus >= 3) {
+        status.value = 'error'
+        return
       }
+      // le jeton n'est lu qu'à l'ouverture : en prendre un frais (refresh partagé avec axios et /lecteur-live)
+      void refreshAccessToken().then((token) => {
+        if (token) scheduleReconnect()
+        else status.value = 'error'
+      })
     }
   }
 

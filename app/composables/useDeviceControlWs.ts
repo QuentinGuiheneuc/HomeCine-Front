@@ -26,7 +26,7 @@ import { wsProxyUrl } from '@/utils/ws'
 let _refCount = 0
 // L'URL est recalculée à chaque connexion (token courant) ; la reconnexion
 // automatique ne tourne que tant qu'un composant utilise le socket.
-const _ws = createWs(() => wsProxyUrl('controlOfDevice'), { reconnect: () => _refCount > 0 })
+const _ws = createWs(() => wsProxyUrl('controlOfDevice'), { reconnect: () => _refCount > 0, authError: 'Control.AuthError' })
 
 // ── Composable public ────────────────────────────────────────────────────────
 export function useDeviceControlWs() {
