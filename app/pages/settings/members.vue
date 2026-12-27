@@ -502,7 +502,7 @@ const columns = [
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <UFormGroup
+              <UFormField
                 label="Full name"
                 description="Displayed in the application interface."
               >
@@ -511,9 +511,9 @@ const columns = [
                   placeholder="Name of the user"
                   icon="i-lucide-user"
                 />
-              </UFormGroup>
+              </UFormField>
 
-              <UFormGroup
+              <UFormField
                 label="Email / Login"
                 description="Used for authentication."
               >
@@ -522,7 +522,7 @@ const columns = [
                   placeholder="user@example.com"
                   icon="i-lucide-mail"
                 />
-              </UFormGroup>
+              </UFormField>
             </div>
           </div>
 
@@ -539,7 +539,7 @@ const columns = [
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <UFormGroup
+              <UFormField
                 label="Password"
                 :description="
                   isEditing
@@ -553,7 +553,7 @@ const columns = [
                   placeholder="••••••••"
                   icon="i-lucide-lock"
                 />
-              </UFormGroup>
+              </UFormField>
 
               <UFormField
                 v-if="maFiche && form.password"
@@ -568,7 +568,7 @@ const columns = [
                 />
               </UFormField>
 
-              <UFormGroup
+              <UFormField
                 label="Account type"
                 description="Defines user permissions."
               >
@@ -585,7 +585,7 @@ const columns = [
                     }
                   ]"
                 />
-              </UFormGroup>
+              </UFormField>
             </div>
 
             <!-- ROLE INFO -->
@@ -675,7 +675,7 @@ const columns = [
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <UFormGroup
+              <UFormField
                 label="Theme"
                 description="Default application appearance."
                 class="col-span-1 md:col-span-1 sm:col-span-1"
@@ -695,9 +695,9 @@ const columns = [
                     }
                   ]"
                 />
-              </UFormGroup>
+              </UFormField>
 
-              <UFormGroup
+              <UFormField
                 label="Primary color"
                 description="Main accent color."
                 class="col-span-1 md:col-span-1 sm:col-span-1"
@@ -714,7 +714,7 @@ const columns = [
                     { label: 'Purple', value: 'purple' }
                   ]"
                 />
-              </UFormGroup>
+              </UFormField>
             </div>
           </div>
 
@@ -778,12 +778,12 @@ const columns = [
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <UFormGroup label="Nom">
+            <UFormField label="Nom">
               <UInput :model-value="revokeUser?.name || '—'" icon="i-lucide-user" disabled />
-            </UFormGroup>
-            <UFormGroup label="Email">
+            </UFormField>
+            <UFormField label="Email">
               <UInput :model-value="revokeUser?.email || '—'" icon="i-lucide-mail" disabled />
-            </UFormGroup>
+            </UFormField>
           </div>
         </div>
 
