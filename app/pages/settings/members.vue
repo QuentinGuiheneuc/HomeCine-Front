@@ -24,9 +24,12 @@ const isOpen = ref(false)
 const isRevokeOpen = ref(false)
 const revokeUser   = ref<any>(null)
 
-const emptyForm = () => ({ id: null as number | null, name: '', email: '', type: 'user', password: '', droits: [] as Droit[], coupees: [] as string[] })
+const emptyForm = () => ({ id: null as number | null, name: '', email: '', type: 'user', password: '', current: '', droits: [] as Droit[], coupees: [] as string[] })
 const form = ref(emptyForm())
 const isEditing = computed(() => form.value.id != null)
+/** Sa propre fiche : changer son mot de passe demande l'ancien (current_password), même pour un admin */
+const { user: moi } = useCurrentUser()
+const maFiche = computed(() => isEditing.value && form.value.id === moi.value?.id)
 
 /* ── Droits (HomeCine-Serv docs/droits.md) : null tant que le serveur ne les connaît pas ── */
 const catalogue = ref<DroitInfo[] | null>(null)
@@ -148,6 +151,7 @@ function openEdit(user: any) {
     email: user.email,
     type: user.type,
     password: '',
+    current: '',
     droits: [...(user.droits ?? [])],
     coupees: [...(user.librairies_coupees ?? [])]
   }
@@ -164,7 +168,8 @@ async function saveUser() {
         name: form.value.name,
         email: form.value.email,
         type: form.value.type,
-        password: form.value.password || undefined
+        password: form.value.password || undefined,
+        current_password: maFiche.value && form.value.password ? form.value.current : undefined
       })
       // `droits` remplace toute la liste ; un admin les a tous, rien à envoyer pour lui
       if (catalogue.value && form.value.type !== 'admin') await putDroitsCompte(form.value.id!, form.value.droits)
@@ -197,6 +202,7 @@ async function saveUser() {
 
     toast.add({
       title: 'Failed to save user',
+      description: apiError(err),
       color: 'error'
     })
   } finally {
@@ -548,6 +554,19 @@ const columns = [
                   icon="i-lucide-lock"
                 />
               </UFormGroup>
+
+              <UFormField
+                v-if="maFiche && form.password"
+                label="Current password"
+                description="Required to change your own password."
+              >
+                <UInput
+                  v-model="form.current"
+                  type="password"
+                  placeholder="••••••••"
+                  icon="i-lucide-lock"
+                />
+              </UFormField>
 
               <UFormGroup
                 label="Account type"

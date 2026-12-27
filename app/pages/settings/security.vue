@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import * as z from 'zod'
-import type { FormError } from '@nuxt/ui'
+import type { FormError, FormSubmitEvent } from '@nuxt/ui'
+import http from '@/src/lib/https'
+
+const toast = useToast()
+const { user } = useCurrentUser()
 
 const passwordSchema = z.object({
-  current: z.string().min(8, 'Must be at least 8 characters'),
+  // l'ancien peut dater d'avant la règle des 8 caractères
+  current: z.string().min(1, 'Required'),
   new: z.string().min(8, 'Must be at least 8 characters')
 })
 
@@ -21,6 +26,24 @@ const validate = (state: Partial<PasswordSchema>): FormError[] => {
   }
   return errors
 }
+
+const saving = ref(false)
+/* PUT /user/<mon id> : son propre mot de passe demande l'ancien (403 s'il est faux, 429 après dix refus) */
+async function onSubmit(e: FormSubmitEvent<PasswordSchema>) {
+  if (!user.value) return
+  saving.value = true
+  try {
+    await http.put(`/user/${user.value.id}`, { password: e.data.new, current_password: e.data.current })
+    // le serveur ferme les autres sessions du compte ; celle-ci reste
+    toast.add({ title: 'Password updated', description: 'Your other sessions have been signed out.', color: 'success' })
+    password.current = undefined
+    password.new = undefined
+  } catch (err) {
+    toast.add({ title: 'Password not changed', description: apiError(err), color: 'error' })
+  } finally {
+    saving.value = false
+  }
+}
 </script>
 
 <template>
@@ -34,6 +57,7 @@ const validate = (state: Partial<PasswordSchema>): FormError[] => {
       :state="password"
       :validate="validate"
       class="flex flex-col gap-4 max-w-xs"
+      @submit="onSubmit"
     >
       <UFormField name="current">
         <UInput
@@ -53,7 +77,12 @@ const validate = (state: Partial<PasswordSchema>): FormError[] => {
         />
       </UFormField>
 
-      <UButton label="Update" class="w-fit" type="submit" />
+      <UButton
+        label="Update"
+        class="w-fit"
+        type="submit"
+        :loading="saving"
+      />
     </UForm>
   </UPageCard>
 
