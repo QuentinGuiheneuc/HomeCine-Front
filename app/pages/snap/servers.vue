@@ -8,7 +8,9 @@ import {
 } from '@/src/api/snap'
 import { getFifos, type Fifo } from '@/src/api/fifo'
 
-// écritures (conf, service, serveurs) : droit `systeme` côté serveur ; la lecture reste à tous
+// droit `systeme` côté serveur, lecture des serveurs comprise
+definePageMeta({ middleware: 'admin', droit: 'systeme' })
+
 const { peut } = useCurrentUser()
 const toast    = useToast()
 const pending  = ref(false)

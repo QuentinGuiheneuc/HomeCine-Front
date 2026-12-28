@@ -60,8 +60,12 @@ const links = computed<NavigationMenuItem[][]>(() => {
             label: 'Snap', to: '/snap', icon: 'mdi:cast-audio', defaultOpen: false, type: 'trigger',
             children: [
               { label: 'General', to: '/snap', exact: true, onSelect: () => { open.value = false } },
-              { label: 'Serveurs', to: '/snap/servers', onSelect: () => { open.value = false } },
-              { label: 'Presset', to: '/snap/presset', onSelect: () => { open.value = false } }
+              // droit `systeme`, lecture comprise (GET /snap/servers, docs/droits.md)
+              ...(peut('systeme')
+                ? [
+                    { label: 'Serveurs', to: '/snap/servers', onSelect: () => { open.value = false } }
+                  ]
+                : [])
             ]
           } as NavigationMenuItem
         ]
