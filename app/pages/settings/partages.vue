@@ -118,6 +118,12 @@ function etatMontage(m: Montage): { label: string, color: 'neutral' | 'success' 
 }
 
 /* ── Partager la musique du serveur (exports) ───────────────────────────── */
+/** 207 : `erreur` peut viser un AUTRE partage, plus publié depuis les nouvelles règles ; affichée sans parler d'échec */
+function signalerExport(titre: string, r: { erreur?: string }) {
+  if (r.erreur) toast.add({ title: titre, description: r.erreur, color: 'warning', icon: 'i-lucide-triangle-alert' })
+  else toast.add({ title: titre, color: 'success', icon: 'i-lucide-check' })
+}
+
 const exportVide = () => ({ nom: '', chemin: '', smb: true, nfs: false, ecriture: false })
 const eOpen = ref(false)
 const eSaving = ref(false)
@@ -136,7 +142,7 @@ async function onSaveExport() {
   eSaving.value = true
   try {
     const r = eEdit.value ? await updateExport(eEdit.value.id, saisie) : await createExport(saisie)
-    signaler(eEdit.value ? 'Partage modifié' : 'Partage créé', r)
+    signalerExport(eEdit.value ? 'Partage modifié' : 'Partage créé', r)
     eOpen.value = false
     await load()
   } catch (e) {
@@ -147,7 +153,7 @@ async function onSaveExport() {
 async function onToggleExport(x: PartageExport, champ: 'smb' | 'nfs' | 'ecriture', v: boolean) {
   busy.value = `e-${champ}:${x.id}`
   try {
-    signaler('Partage modifié', await updateExport(x.id, { [champ]: v }))
+    signalerExport('Partage modifié', await updateExport(x.id, { [champ]: v }))
     await load()
   } catch (e) {
     toast.add({ title: 'Modification impossible', description: apiError(e), color: 'error' })
@@ -158,7 +164,7 @@ async function onDeleteExport(x: PartageExport) {
   if (!confirm(`Ne plus partager « ${x.nom} » ? Le dossier et ses fichiers restent sur le serveur.`)) return
   busy.value = `e-del:${x.id}`
   try {
-    signaler('Partage supprimé', await deleteExport(x.id))
+    signalerExport('Partage supprimé', await deleteExport(x.id))
     await load()
   } catch (e) {
     toast.add({ title: 'Suppression impossible', description: apiError(e), color: 'error' })
@@ -486,7 +492,7 @@ onMounted(load)
           <UFormField label="Nom" description="Vu du réseau. Lettres, chiffres, - et _ (32 max).">
             <UInput v-model="eForm.nom" placeholder="Musique" class="w-full" />
           </UFormField>
-          <UFormField label="Dossier" description="Sous un dossier de la bibliothèque.">
+          <UFormField label="Dossier" description="Sous un dossier de la bibliothèque. Dans le dossier du serveur, seul ./data/music se publie.">
             <UInput v-model="eForm.chemin" placeholder="./data/music" class="w-full font-mono" />
             <div v-if="roots.length" class="flex flex-wrap gap-1 mt-2">
               <UButton

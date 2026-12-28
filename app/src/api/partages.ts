@@ -4,6 +4,7 @@ import http, { unwrap } from '../lib/https'
  * Client API « partages » (docs/partages.md) : NAS montés par le serveur (montages)
  * et dossiers de la bibliothèque publiés en Samba / NFS (exports). Admin seulement.
  * 207 = enregistré en base mais l'action système a échoué : la raison est dans `erreur`.
+ * Exports : `erreur` peut viser un AUTRE partage, enregistré avant les règles actuelles et plus publié.
  */
 
 export type MontageType = 'nfs' | 'smb'
