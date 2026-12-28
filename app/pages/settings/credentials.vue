@@ -366,8 +366,8 @@ const protocolBusy = ref<string | null>(null)
 async function toggleProtocol(p: ProtocolView, value: boolean) {
   protocolBusy.value = p.name
   try {
+    // pas de toast ici : le serveur annonce « Service arrêté / démarré » 5 à 10 s après (useProtocols)
     await setEnabled(p.name, value)
-    toast.add({ title: value ? `${p.label} activé` : `${p.label} désactivé`, color: value ? 'success' : 'neutral' })
   } catch {
     toast.add({ title: 'Modification impossible', color: 'error' })
   } finally { protocolBusy.value = null }
