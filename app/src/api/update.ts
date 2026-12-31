@@ -162,6 +162,54 @@ export async function deleteRepo(id: number | string) {
   return unwrap<{ ok: boolean; id: number }>(await http.delete(`/update/repos/${id}`))
 }
 
+/* ── Outils du serveur, un par un (HomeCine-Serv/docs/outils.md) ────────── */
+
+export interface Outil {
+  id: string
+  nom: string
+  groupe: string
+  role: string
+  source: string
+  installee: string | null // null = pas installé
+  disponible: string | null // null = pas encore su, ou suit un dépôt
+  aJour: boolean | null // null = on ne sait pas
+  bouton: boolean
+  redemarrer?: 'lecteurs' | 'serveur'
+  note?: string
+}
+
+export interface OutilsEtat {
+  outils: Outil[]
+  recherche: { le: string, erreurs: Record<string, string> } | null
+  enCours: string | null
+}
+
+/** `apres` = `avant` avec etat "ok" : rien de plus récent n'est compatible */
+export interface OutilSuivi extends InstallState {
+  id: string
+  avant: string | null
+  apres?: string | null
+}
+
+/** 404 = serveur sans cette route */
+export async function getOutils() {
+  return unwrap<OutilsEtat>(await http.get('/update/outils'))
+}
+
+/** Cherche les nouvelles versions sans rien installer (quelques secondes, au pire 3 min) */
+export async function verifyOutils() {
+  return unwrap<OutilsEtat>(await http.post('/update/outils/verify'))
+}
+
+/** 202 lancé ; 400 impossible d'ici ; 409 une autre est en cours */
+export async function startOutil(id: string) {
+  return unwrap<{ ok: boolean, id: string, suivi: string }>(await http.post(`/update/outils/${encodeURIComponent(id)}`))
+}
+
+export async function getOutilSuivi(id: string) {
+  return unwrap<OutilSuivi>(await http.get(`/update/outils/${encodeURIComponent(id)}`))
+}
+
 /* ── install.sh ─────────────────────────────────────────────────────────── */
 
 /** Lance install.sh (202). 409 = déjà en cours, 400 = pas d'install.sh */

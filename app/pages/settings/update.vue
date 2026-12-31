@@ -3,8 +3,9 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   getUpdateState, updateYtdlp, addRepo, setRepoEnabled, deleteRepo, verifyRepo,
   startInstall, getInstall, toolText, toolOk, formatUptime, verifBadge,
-  pullRepo, getBranches, setBranch,
-  type UpdateState, type UpdateRepo, type InstallState, type RepoAction, type RepoBranche
+  pullRepo, getBranches, setBranch, getOutils, verifyOutils, startOutil, getOutilSuivi,
+  type UpdateState, type UpdateRepo, type InstallState, type RepoAction, type RepoBranche,
+  type Outil, type OutilsEtat, type OutilSuivi
 } from '@/src/api/update'
 import {
   getOta, verifyOta, fetchOta, updateOta, otaEtat, installOta, suiviInstallOta, OTA_ETAPES,
@@ -78,6 +79,10 @@ function ensurePolling() {
       // terminé, ou suivi perdu (install.sh a redémarré le serveur) : relire les dépôts, montrer la sortie
       load()
       if (st) openSortie(st.repo ?? String(id), st)
+      // Snapcast / librespot : la dernière ligne dit quoi relancer, rien ne l'est tout seul
+      if (st?.etat === 'ok') {
+        toast.add({ title: `${st.repo ?? id} installé`, description: st.sortie?.trim().split('\n').pop(), color: 'success', icon: 'i-lucide-check', duration: 15000 })
+      }
     }
   }, 2000)
 }
@@ -395,9 +400,98 @@ async function suivreOtaInstall(ip: string, echecs: number) {
   outOpen.value = true
 }
 
+/* ── Outils du serveur, un par un ───────────────────────────────────────── */
+/** null : serveur sans /update/outils (404), l'ancien bouton yt-dlp reste */
+const outils = ref<OutilsEtat | null>(null)
+const outilsGroupes = computed(() => {
+  const g = new Map<string, Outil[]>()
+  for (const o of outils.value?.outils ?? []) g.set(o.groupe, [...(g.get(o.groupe) ?? []), o])
+  return [...g]
+})
+const REDEMARRER = { lecteurs: 'Relancez les lecteurs pour utiliser la nouvelle version.', serveur: 'Redémarrez le serveur pour utiliser la nouvelle version.' }
+
+function outilBadge(o: Outil) {
+  if (o.installee == null) return { label: 'non installé', color: 'warning' as const }
+  if (o.aJour) return { label: 'à jour', color: 'success' as const }
+  if (o.aJour === false) return { label: 'mise à jour disponible', color: 'info' as const }
+  return null
+}
+
+async function loadOutils() {
+  try {
+    outils.value = await getOutils()
+  } catch {
+    outils.value = null
+    return
+  }
+  if (outils.value.enCours) suivreOutil(outils.value.enCours)
+}
+
+async function onVerifyOutils() {
+  busy.value = 'outils:verify'
+  try {
+    outils.value = await verifyOutils()
+  } catch (e) {
+    toast.add({ title: 'Recherche impossible', description: apiError(e), color: 'error' })
+  } finally { busy.value = null }
+}
+
+async function onUpdateOutil(o: Outil) {
+  busy.value = `outil:${o.id}`
+  try {
+    await startOutil(o.id)
+    if (outils.value) outils.value.enCours = o.id
+    suivreOutil(o.id)
+  } catch (e) {
+    const occupe = (e as { response?: { status?: number } }).response?.status === 409
+    toast.add({ title: occupe ? 'Une mise à jour est déjà en cours' : 'Mise à jour impossible', description: apiError(e), color: occupe ? 'warning' : 'error' })
+    if (occupe) loadOutils()
+  } finally { busy.value = null }
+}
+
+/** Suivi toutes les 2 s, puis relecture de la liste ; un seul à la fois */
+let outilSuivi: string | null = null
+async function suivreOutil(id: string) {
+  if (outilSuivi) return
+  outilSuivi = id
+  try {
+    let s: OutilSuivi
+    do {
+      await new Promise(r => setTimeout(r, 2000))
+      if (demonte) return
+      s = await getOutilSuivi(id)
+    } while (s.etat === 'en cours')
+    signalerOutil(s)
+  } catch {
+    // suivi perdu (serveur redémarré) : la liste dira où on en est
+  } finally {
+    outilSuivi = null
+    if (!demonte) loadOutils()
+  }
+}
+
+function signalerOutil(s: OutilSuivi) {
+  const o = outils.value?.outils.find(x => x.id === s.id)
+  const nom = o?.nom ?? s.id
+  if (s.etat !== 'ok') return openSortie(nom, s)
+  if (s.apres === s.avant) {
+    toast.add({ title: `${nom} : rien de plus récent n'est compatible`, description: s.avant ?? undefined, color: 'neutral' })
+    return
+  }
+  const quoi = `${s.avant ?? '—'} → ${s.apres ?? '—'}`
+  toast.add({
+    title: `${nom} mis à jour`,
+    description: o?.redemarrer ? `${quoi}. ${REDEMARRER[o.redemarrer]}` : quoi,
+    color: 'success',
+    icon: 'i-lucide-check',
+    duration: o?.redemarrer ? 15000 : undefined
+  })
+}
+
 onMounted(() => {
   load()
   loadOta()
+  loadOutils()
 })
 onUnmounted(() => {
   if (poll) clearInterval(poll)
@@ -416,8 +510,16 @@ onUnmounted(() => {
       class="mb-4"
     >
       <div class="flex gap-2 lg:ms-auto">
-        <UButton label="Mettre à jour yt-dlp" color="primary" variant="soft" icon="i-lucide-download" :loading="busy === 'ytdlp'" @click="onUpdateYtdlp" />
-        <UButton label="Actualiser" color="neutral" icon="i-lucide-refresh-cw" :loading="pending || otaPending" @click="load(); loadOta()" />
+        <UButton
+          v-if="!outils"
+          label="Mettre à jour yt-dlp"
+          color="primary"
+          variant="soft"
+          icon="i-lucide-download"
+          :loading="busy === 'ytdlp'"
+          @click="onUpdateYtdlp"
+        />
+        <UButton label="Actualiser" color="neutral" icon="i-lucide-refresh-cw" :loading="pending || otaPending" @click="load(); loadOta(); loadOutils()" />
       </div>
     </UPageCard>
 
@@ -440,10 +542,74 @@ onUnmounted(() => {
       </div>
     </UPageCard>
 
+    <!-- Outils du serveur, un par un -->
+    <template v-if="outils">
+      <UPageCard
+        title="Outils du serveur"
+        :description="outils.recherche ? `Dernière recherche le ${new Date(outils.recherche.le).toLocaleString()}. Rien ne redémarre tout seul après une mise à jour.` : 'Nouvelles versions pas encore cherchées (celles d’apt peuvent dater). Rien ne redémarre tout seul après une mise à jour.'"
+        variant="naked"
+        orientation="horizontal"
+        class="mb-2"
+      >
+        <UButton
+          label="Chercher les mises à jour"
+          color="neutral"
+          icon="i-lucide-search"
+          class="lg:ms-auto"
+          :loading="busy === 'outils:verify'"
+          @click="onVerifyOutils"
+        />
+      </UPageCard>
+      <p v-for="(err, src) in outils.recherche?.erreurs" :key="src" class="text-xs text-warning mb-1">
+        {{ src }} n'a pas répondu : {{ err }}
+      </p>
+      <div v-for="[groupe, liste] in outilsGroupes" :key="groupe" class="mb-4">
+        <p class="text-xs font-medium text-dimmed mb-1">
+          {{ groupe }}
+        </p>
+        <UPageCard variant="subtle" :ui="{ container: 'p-0 gap-y-0 divide-y divide-default' }">
+          <div v-for="o in liste" :key="o.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-medium">
+                {{ o.nom }}
+              </p>
+              <p class="text-xs text-dimmed">
+                {{ o.role }}
+              </p>
+            </div>
+            <p class="text-xs font-mono">
+              {{ o.installee ?? '—' }}<span v-if="o.disponible && o.disponible !== o.installee" class="text-info"> → {{ o.disponible }}</span>
+            </p>
+            <UBadge
+              v-if="outilBadge(o)"
+              :label="outilBadge(o)!.label"
+              :color="outilBadge(o)!.color"
+              variant="subtle"
+              size="xs"
+            />
+            <UButton
+              v-if="o.bouton && o.aJour !== true"
+              label="Mettre à jour"
+              size="xs"
+              color="primary"
+              variant="soft"
+              icon="i-lucide-download"
+              :loading="outils.enCours === o.id"
+              :disabled="!!outils.enCours"
+              @click="onUpdateOutil(o)"
+            />
+            <p v-else-if="!o.bouton && o.note" class="text-xs text-dimmed">
+              {{ o.note }}
+            </p>
+          </div>
+        </UPageCard>
+      </div>
+    </template>
+
     <!-- Dépôts -->
     <UPageCard
       title="Dépôts"
-      description="Chaque dépôt peut exécuter son install.sh."
+      description="Installer lance l'install.sh du dépôt, ou compile Snapcast et librespot. Rien n'est relancé tout seul."
       variant="naked"
       orientation="horizontal"
       class="mb-4"
@@ -533,7 +699,7 @@ onUnmounted(() => {
             v-if="r.id != null"
             :items="[[
               { label: 'Récupérer (git pull)', icon: 'i-lucide-git-pull-request', onSelect: () => onPull(r) },
-              { label: 'Lancer install.sh', icon: 'i-lucide-play',       onSelect: () => onInstall(r) },
+              { label: 'Installer', icon: 'i-lucide-play', onSelect: () => onInstall(r) },
               { label: 'Voir la sortie',    icon: 'i-lucide-scroll-text', onSelect: () => showInstall(r) },
               { label: 'Retirer du suivi',  icon: 'i-lucide-trash-2',    onSelect: () => onDelete(r) }
             ]]"
