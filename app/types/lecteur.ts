@@ -74,6 +74,8 @@ export interface QueueItem {
   cover_url:   string | null
   duration_ms: number
   uri:         string
+  /** ajouté par l'aléatoire intelligent ; absent sinon */
+  suggested?: boolean
 }
 
 export type RepeatMode = 'off' | 'context' | 'track'

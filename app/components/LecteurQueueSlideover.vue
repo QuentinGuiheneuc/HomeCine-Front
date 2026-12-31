@@ -136,7 +136,19 @@ function clearQueue() {
             <UIcon name="i-lucide-music" class="w-5 h-5 text-dimmed" />
           </div>
           <div class="min-w-0">
-            <p class="truncate text-sm font-semibold">{{ activeLecteur.track.title ?? '—' }}</p>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <p class="truncate text-sm font-semibold">{{ activeLecteur.track.title ?? '—' }}</p>
+              <UBadge
+                v-if="activeLecteur.track.suggested"
+                size="xs"
+                color="primary"
+                variant="subtle"
+                class="shrink-0"
+                title="Glissée par l'aléatoire intelligent"
+              >
+                Suggestion
+              </UBadge>
+            </div>
             <p class="truncate text-xs text-dimmed">{{ (activeLecteur.track.artists ?? []).join(', ') || '—' }}</p>
             <p v-if="activeLecteur.track.album" class="truncate text-[10px] text-muted">{{ activeLecteur.track.album }}</p>
           </div>
@@ -187,7 +199,19 @@ function clearQueue() {
 
           <!-- Infos -->
           <div class="flex-1 min-w-0">
-            <p class="truncate text-sm font-medium">{{ item.title }}</p>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <p class="truncate text-sm font-medium">{{ item.title }}</p>
+              <UBadge
+                v-if="item.suggested"
+                size="xs"
+                color="primary"
+                variant="subtle"
+                class="shrink-0"
+                title="Glissée par l'aléatoire intelligent"
+              >
+                Suggestion
+              </UBadge>
+            </div>
             <p class="truncate text-xs text-dimmed">
               {{ item.artists.join(', ') }}
               <span v-if="item.album"> · {{ item.album }}</span>
