@@ -20,6 +20,8 @@ export interface HistoryItem {
   skips: number
   /** secondes Unix */
   lastAt: number
+  /** genres Deezer du titre ; vide si introuvable ou pas encore cherché */
+  genres?: string[]
 }
 
 const srcParam = (sources?: LibrarySource[]) => (sources?.length ? sources.join(',') : undefined)
@@ -37,4 +39,29 @@ export async function forgetHistoryItem(id: number) {
 /** Oublie tout, sans retour possible */
 export async function clearHistory() {
   return http.delete('/library/history')
+}
+
+/* ── Genres à favoriser ou à éviter (docs/genres-preferes.md) ─────────────
+   Pas /library/genres (catégories maison) : ces choix ne touchent que les
+   titres ajoutés par l'aléatoire intelligent. */
+
+export type TasteChoice = 'more' | 'less' | null
+
+export interface TasteGenre {
+  genre: string
+  choice: TasteChoice
+  /** titres finis / passés de ce genre ; un titre à deux genres compte dans les deux */
+  plays: number
+  skips: number
+}
+
+/** Les 25 genres, les plus écoutés d'abord */
+export async function getTasteGenres(): Promise<TasteGenre[]> {
+  const d = (await http.get('/library/tastes/genres')).data
+  return Array.isArray(d?.items) ? d.items : []
+}
+
+/** Le nom va dans le corps, tel que reçu (« Rap/Hip Hop » a une barre oblique) */
+export async function setTasteGenre(genre: string, choice: TasteChoice) {
+  return http.put('/library/tastes/genres', { genre, choice })
 }

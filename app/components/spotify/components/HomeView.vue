@@ -12,6 +12,7 @@ import { importDbPlaylist, createDbPlaylist } from '@/src/api/dbPlaylists'
 import { withSavedPlaylists } from '@/src/api/saved'
 import HScroll from '@/components/spotify/components/HScroll.vue'
 import HistorySection from '@/components/spotify/components/HistorySection.vue'
+import GenreTastesSection from '@/components/spotify/components/GenreTastesSection.vue'
 import { useLibrarySources } from '@/composables/useLibrarySources'
 
 const toast = useToast()
@@ -493,6 +494,7 @@ onMounted(async () => {
 
       <!-- Écoutés récemment : hors du squelette de chargement, pour ne pas le relire à chaque loadHome -->
       <HistorySection @play-track="t => emit('play-track', t)" />
+      <GenreTastesSection />
 
       <template v-if="loading">
         <section v-for="s in 3" :key="s">
