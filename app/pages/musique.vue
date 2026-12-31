@@ -870,7 +870,8 @@ function playTrackByUri(uri: string) {
 /** ItemPlaylist row → lit la piste à l'offset */
 function onPlaylistRow(payload: { offset: number }) {
   const t = (playlistDetail.value?.tracks?.items?.[payload.offset]?.track)?.__src as LibraryTrack | undefined
-  if (t?.uri) playTrackByUri(t.uri)
+  // pas par l'uri : YouTube la renvoie vide ; play() envoie uri et sourceId, le serveur prend le bon
+  if (t) requestPlay({ source: t.source, type: 'track', uri: t.uri ?? undefined, id: t.sourceId, title: t.title })
 }
 
 /* ─── Ajouter une piste à une collection perso (playlist / album) ────────── */
