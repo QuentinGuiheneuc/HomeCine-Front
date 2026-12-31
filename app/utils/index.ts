@@ -10,12 +10,12 @@ export function clamp(n: number, min = 0, max = 100): number {
   return Math.min(max, Math.max(min, n))
 }
 
-/** Message d'erreur renvoye par le back (`error`, sinon `message`), ou `fallback`. */
+/** Message d'erreur renvoye par le back (`error`, `message`, ou `err` de /register), ou `fallback`. */
 export function apiError(e: unknown, fallback: string): string
 export function apiError(e: unknown, fallback?: string): string | undefined
 export function apiError(e: unknown, fallback?: string): string | undefined {
-  const d = (e as { response?: { data?: { error?: string, message?: string } } } | null)?.response?.data
-  return d?.error || d?.message || fallback
+  const d = (e as { response?: { data?: { error?: string, message?: string, err?: string } } } | null)?.response?.data
+  return d?.error || d?.message || d?.err || fallback
 }
 
 /** Duree en ms -> "m:ss". `empty` : texte rendu quand la duree est absente ou nulle. */
