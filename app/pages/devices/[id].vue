@@ -184,10 +184,31 @@ async function rollbackAsound() {
 }
 
 // ---------- Options UI ----------
-const usbOptionsByPath = computed(() => usbLibres.value.map(u => {
-  const short = u.byPath.includes('usb-') ? ('USB ' + u.byPath.split('usb-')[1]) : u.byPath
-  return { label: `${short} (${u.alsaId}) [card${u.card}]`, value: u.byPath }
-}))
+// BUS : le mélangeur et ses sources, puis les autres cartes en plughw (ce que le HP accepte en slave)
+const busCardOptions = computed(() => {
+  const p = cfg.value?.partage
+  const mixer = p
+    ? [p.pcm, ...p.sources.filter(s => s !== p.pcm)].map(s => ({
+        label: s === p.pcm ? `Mélangeur partagé (${p.canaux} canaux)` : `Mélangeur : ${s}`,
+        value: s
+      }))
+    : []
+  return [...mixer, ...usbLibres.value.map((u) => {
+    const short = u.byPath.includes('usb-') ? ('USB ' + u.byPath.split('usb-')[1]) : u.byPath
+    return { label: `${short} (${u.alsaId}) [card${u.card}]`, value: u.plughw }
+  })]
+})
+// cartes d'un nouveau BUS : les cartes USB d'abord (comme avant), le mélangeur ensuite
+const busSlaves = computed(() => {
+  const p = cfg.value?.partage
+  return [...usbLibres.value.map(u => u.plughw), ...(p ? [p.pcm] : [])]
+})
+// le mélangeur lui-même a les canaux de la carte (le HP refuse un autre nombre pour `partage`) ;
+// ses autres sources (partage_bt_2ch, partage_snap_avant…) ont les leurs, à choisir
+function canauxFixes(source: string) {
+  const p = cfg.value?.partage
+  return p && (source === p.pcm || source === 'partage') ? p.canaux : undefined
+}
 
 const PcmOptionsName = computed(() => detectedPcms.value.map((u) => {
   return { label: `${u.name}`, value: u.name }
@@ -237,7 +258,8 @@ const sourceOptions = computed(() => {
 // BUS UX (multi) — state + actions in useDeviceBus()
 // =======================
 const bus = useDeviceBus({
-  usb: usbLibres,
+  slavePcms: busSlaves,
+  canauxFixes,
   cfgPcms,
   setDefaultPcm,
   upsertPcm,
@@ -257,11 +279,9 @@ const zones = ref<ZoneRow[]>([
   { name: 'ZoneA', L: 0, R: 1 },
   { name: 'ZoneB', L: 2, R: 3 }
 ])
-// le mélangeur lui-même a les canaux de la carte (le HP refuse un autre nombre pour `partage`) ;
-// ses autres sources (partage_bt_2ch, partage_snap_avant…) ont les leurs, à choisir
 function canauxPartage(source: string, canaux: Ref<number>) {
-  const p = cfg.value?.partage
-  if (p && (source === p.pcm || source === 'partage')) canaux.value = p.canaux
+  const n = canauxFixes(source)
+  if (n) canaux.value = n
 }
 watch(zonesSource, s => canauxPartage(s, zonesSourceChannels))
 
@@ -762,7 +782,7 @@ onMounted(async () => {
     <DeviceBusTab
       v-if="tab==='bus'"
       :bus="bus"
-      :usb-options-by-path="usbOptionsByPath"
+      :card-options="busCardOptions"
       :is-managed="editable"
     />
 

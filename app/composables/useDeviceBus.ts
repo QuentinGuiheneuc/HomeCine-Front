@@ -1,7 +1,10 @@
-import type { AlsaPcmDef, BindRow, BusCard, UsbItem } from '~/types/device'
+import type { AlsaPcmDef, BindRow, BusCard } from '~/types/device'
 
 type Deps = {
-  usb: Ref<UsbItem[]>
+  // PCM proposés d'office aux cartes d'un nouveau BUS, dans l'ordre
+  slavePcms: Ref<string[]>
+  // canaux imposés par une source (le mélangeur), sinon undefined
+  canauxFixes: (pcm: string) => number | undefined
   cfgPcms: ComputedRef<AlsaPcmDef[]>
   setDefaultPcm: Ref<string>
   upsertPcm: (def: AlsaPcmDef) => Promise<void> | void
@@ -18,7 +21,7 @@ type Deps = {
  * refreshes data — callers pair it with their own `fetchAll` / tab state.
  */
 export function useDeviceBus(deps: Deps) {
-  const { usb, cfgPcms, setDefaultPcm, upsertPcm, deletePcm, ok, ko, info } = deps
+  const { slavePcms, canauxFixes, cfgPcms, setDefaultPcm, upsertPcm, deletePcm, ok, ko, info } = deps
 
   const busName = ref('hc_bus')
   const busCards = ref<BusCard[]>([])
@@ -33,7 +36,7 @@ export function useDeviceBus(deps: Deps) {
     if (!/^hc_[\w-]{1,40}$/.test(busName.value)) issues.push('Nom BUS : hc_ puis lettres sans accent, chiffres, _ ou -')
     if (!busCards.value.length) issues.push('Ajoute au moins une carte')
 
-    const paths = busCards.value.map(c => c.usbByPath)
+    const paths = busCards.value.map(c => c.pcm)
     if (new Set(paths).size !== paths.length) issues.push('Deux cartes identiques (A=B)')
 
     const total = totalBusChannels.value
@@ -72,9 +75,17 @@ export function useDeviceBus(deps: Deps) {
   function addBusCard() {
     const idx = busCards.value.length
     const key = String.fromCharCode(97 + idx) // a, b, c, ...
-    const pick = usb.value[idx]?.byPath || usb.value[0]?.byPath || ''
-    busCards.value.push({ key, usbByPath: pick, channels: 6 })
+    const pick = slavePcms.value[idx] || slavePcms.value[0] || ''
+    busCards.value.push({ key, pcm: pick, channels: canauxFixes(pick) ?? 6 })
   }
+
+  // le mélangeur n'accepte que ses canaux : on les reprend dès qu'on le choisit
+  watch(() => busCards.value.map(c => c.pcm), () => {
+    for (const c of busCards.value) {
+      const n = canauxFixes(c.pcm)
+      if (n) c.channels = n
+    }
+  })
 
   function removeBusCard(key: string) {
     busCards.value = busCards.value
@@ -101,10 +112,7 @@ export function useDeviceBus(deps: Deps) {
     if (busIssues.value.length) return ko('Corrige les erreurs BUS avant de sauvegarder')
 
     const slaves = busCards.value
-      .map((c) => {
-        const u = usb.value.find(x => x.byPath === c.usbByPath)
-        return { id: c.key, pcm: u?.plughw || '', channels: c.channels }
-      })
+      .map(c => ({ id: c.key, pcm: c.pcm, channels: c.channels }))
       .filter(s => s.pcm)
 
     const def: AlsaPcmDef = {
@@ -121,14 +129,12 @@ export function useDeviceBus(deps: Deps) {
   function loadMultiIntoBus(def: AlsaPcmDef) {
     busName.value = def.name
     const slaves = def.slaves || []
-    busCards.value = slaves.map((s, idx) => {
-      const u = usb.value.find(x => x.plughw === s.pcm)
-      return {
-        key: s.id || String.fromCharCode(97 + idx),
-        usbByPath: u?.byPath || (usb.value[idx]?.byPath || ''),
-        channels: s.channels ?? 2
-      }
-    })
+    // slave gardé tel quel : une carte absente n'est plus remplacée en douce par une autre
+    busCards.value = slaves.map((s, idx) => ({
+      key: s.id || String.fromCharCode(97 + idx),
+      pcm: s.pcm || '',
+      channels: s.channels ?? 2
+    }))
     const bindings = def.bindings || []
     busRows.value = bindings.map(x => ({
       out: x.out,
@@ -149,9 +155,9 @@ export function useDeviceBus(deps: Deps) {
     busCards.value = []
     busRows.value = []
 
-    if (usb.value.length) {
+    if (slavePcms.value.length) {
       addBusCard()
-      if (usb.value[1]) addBusCard()
+      if (slavePcms.value[1]) addBusCard()
       autoFillBus()
     }
   }

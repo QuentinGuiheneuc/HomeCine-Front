@@ -5,7 +5,7 @@ type SelectOption = { label: string, value: string | number }
 
 const props = defineProps<{
   bus: UseDeviceBus
-  usbOptionsByPath: SelectOption[]
+  cardOptions: SelectOption[]
   isManaged: boolean
 }>()
 
@@ -147,7 +147,7 @@ function cardChannelOptions(cardKey: string): SelectOption[] {
 
           <div class="min-w-[260px] flex-1 space-y-1">
             <div class="text-xs text-dimmed">Carte</div>
-            <USelect v-model="c.usbByPath" :items="usbOptionsByPath" />
+            <USelect v-model="c.pcm" :items="cardOptions" />
           </div>
 
           <div class="w-32 space-y-1">

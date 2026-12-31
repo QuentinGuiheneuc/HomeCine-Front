@@ -95,7 +95,8 @@ export type Snapclient = {
   cfg: SnapclientCfg
 }
 
-export type BusCard = { key: string, usbByPath: string, channels: number }
+// pcm : ce que vise la carte (plughw d'une carte USB, ou une source du mélangeur)
+export type BusCard = { key: string, pcm: string, channels: number }
 export type BindRow = { out: number, cardKey: string, ch: number }
 
 export type DeviceTab = 'presets' | 'bus' | 'zones' | 'pcms' | 'files' | 'snapcats' | 'volumes' | 'vban' | 'bt' | 'ecran' | 'info'
