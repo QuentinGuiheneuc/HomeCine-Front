@@ -44,7 +44,7 @@ function playItem(item: QueueItem) {
 
 /* ── Gestion de la file (WS Lecteur.RemoveFromQueue / MoveInQueue) ────────── */
 /** Seuls ces types gèrent une file modifiable */
-const QUEUE_TYPES = ['fileplayer', 'youtube', 'deezer']
+const QUEUE_TYPES = ['fileplayer', 'youtube', 'deezer', 'soundcloud', 'tidal']
 const canManageQueue = computed(() =>
   QUEUE_TYPES.includes((activeLecteur.value?.type ?? '').toLowerCase())
 )
