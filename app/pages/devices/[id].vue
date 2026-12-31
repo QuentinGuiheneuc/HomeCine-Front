@@ -53,10 +53,6 @@ const editable = computed(() => isManaged.value && peut('systeme'))
 // Working global fields (UX simple)
 const setDefaultPcm = ref<string>('')
 
-// Migration (legacy): some configs may still contain ctlDefaultCard.
-// This UI no longer uses it, so we remove it once from the stored config.
-let cleanedCtlDefaultCard = false
-
 const cfgPcms = computed<AlsaPcmDef[]>(() =>
   Array.isArray(cfg.value?.pcms) ? cfg.value!.pcms : []
 )
@@ -90,27 +86,6 @@ async function fetchAll() {
     ])
 
     cfg.value = c.data ?? null
-
-    // Migration (legacy): remove ctlDefaultCard from the stored config (once)
-    if (
-      !cleanedCtlDefaultCard
-      && cfg.value
-      && cfg.value.managed !== false
-      // HP à jour : ctlDefaultCard est un vrai champ, et PUT remplace tout sans vérifier
-      && cfg.value.modifiable === undefined
-      && peut('systeme')
-      && (cfg.value as Record<string, unknown>).ctlDefaultCard !== undefined
-    ) {
-      const cleaned = structuredClone(cfg.value) as Cfg & Record<string, unknown>
-      delete cleaned.ctlDefaultCard
-      try {
-        await http.put('/alsa/config', cleaned, par)
-      } catch {
-        // ignore (UI can still work without it)
-      }
-      cfg.value = cleaned
-      cleanedCtlDefaultCard = true
-    }
     usb.value = Array.isArray(u.data) ? u.data : []
     detectedPcms.value = Array.isArray(p.data) ? p.data : []
 
