@@ -333,15 +333,46 @@ export async function search(q: string, opts: { limit?: number; sources?: Librar
 
 /* ── Enqueue ───────────────────────────────────────────────────────────────── */
 
-/** Enfile une piste dans la file du lecteur relié (payload minimal : source, uri, lecteurId) */
+/**
+ * Piste telle que /library/enqueue l'attend.
+ * sourceId obligatoire en pratique : sans lui, le serveur lit l'id Deezer dans l'adresse
+ * de l'extrait et tombe sur un autre titre. Titre, artistes… : la file les affiche aussitôt.
+ */
+const enqueuePayload = (t: LibraryTrack) => ({
+  source: t.source,
+  uri: t.uri,
+  sourceId: t.sourceId,
+  title: t.title,
+  artists: t.artists,
+  album: t.album,
+  coverUrl: t.coverUrl ?? t.cover_url,
+  durationMs: t.durationMs ?? t.duration_ms
+})
+
+/** Enfile une piste dans la file du lecteur relié */
 export async function enqueueTrack(track: LibraryTrack, lecteurId?: number) {
   return http.post('/library/enqueue', {
-    track: {
-      source:    track.source,
-      uri:       track.uri,
-      lecteurId: lecteurId ?? track.lecteurId,
-    }
+    track: { ...enqueuePayload(track), lecteurId: lecteurId ?? track.lecteurId }
   })
+}
+
+/**
+ * Enfile une liste en un envoi par tranche de 100 (limite du serveur) : avec l'aléatoire
+ * allumé, elle est mêlée à la file ; envoyés un par un, les titres joueraient dans l'ordre.
+ * Chaque titre va au lecteur de sa source ; lecteurId ne vaut que pour la sienne.
+ */
+export async function enqueueTracks(tracks: LibraryTrack[], lecteurId?: number) {
+  for (let i = 0; i < tracks.length; i += 100) {
+    try {
+      await http.post('/library/enqueue', { tracks: tracks.slice(i, i + 100).map(enqueuePayload), lecteurId })
+    } catch (e: any) {
+      // serveur d'avant la liste : 400 « track invalide » → un par un. Seulement au premier
+      // envoi et sur un 400, sinon des titres déjà partis seraient ajoutés deux fois.
+      if (i > 0 || e?.response?.status !== 400) throw e
+      for (const t of tracks) await enqueueTrack(t, lecteurId)
+      return
+    }
+  }
 }
 
 /** Lit un contexte (playlist/album/artiste/piste) sur le lecteur relié */
@@ -356,7 +387,10 @@ export async function play(args: {
   return http.post('/library/play', {
     source:    args.source,
     type:      args.type,
-    ...(args.uri ? { uri: args.uri } : { id: args.id }),
+    // les deux si connus : le serveur prend l'uri (Spotify, fichiers) ou l'id (YouTube, SoundCloud,
+    // Deezer, Tidal) ; l'uri d'un titre Deezer est l'extrait de 30 s, pas le titre
+    uri: args.uri || undefined,
+    id: args.id || undefined,
     lecteurId: args.lecteurId,
   })
 }

@@ -16,7 +16,7 @@ import { addSavedTrack, removeSavedTrack, addSavedArtist, addSavedPlaylist, unsa
 import {
   getPlaylistTracks, getAlbumTracks, getArtistTracks, getArtistAlbumsPage, getProviders,
   getCategoryTracks, getTrackliste, getLikedByArtist, enrichTrack, searchEnrich, resolveCoverUrl,
-  enqueueTrack, play, resolveId, sourceKey, type PlayType,
+  enqueueTrack, enqueueTracks, play, resolveId, sourceKey, type PlayType,
   type LibrarySource, type LibraryTrack, type LibraryProvider,
   type LibraryPlaylist, type LibraryAlbum, type LibraryArtist, type LibraryCategory,
   type EnrichResult, type EnrichCandidat, type Page
@@ -701,20 +701,20 @@ function playAllTracks() {
   const tracks = trackListTracks.value
   playTracks(tracks, (currentCtx.value?.source ?? tracks[0]?.source) as LibrarySource, trackListTitle.value)
 }
-/* Lit la 1re piste (remplace la file) puis enfile le reste dans l'ordre. */
+/* Lit la 1re piste (remplace la file) puis enfile le reste en un envoi (mêlé si l'aléatoire est allumé). */
 function playTracks(tracks: LibraryTrack[], source: LibrarySource, title: string) {
   const [first, ...rest] = tracks
   if (!first) return
   requestPlay({
     source, type: 'track', title,
     run: async (lecteurId) => {
-      await play({ source: first.source, type: 'track', uri: first.uri ?? '', lecteurId })
-      for (const t of rest) await enqueueTrack(t, lecteurId)
+      await play({ source: first.source, type: 'track', uri: first.uri ?? '', id: first.sourceId, lecteurId })
+      if (rest.length) await enqueueTracks(rest, lecteurId)
     }
   })
 }
-// sans uri (historique d'écoute), /library/play prend l'id du titre
-const playTrack = (t: LibraryTrack) => requestPlay({ source: t.source, type: 'track', uri: t.uri ?? '', id: t.sourceId ?? t.id, title: t.title })
+// sourceId seul : l'id d'un titre est un numéro de ligne en base, jamais celui de la source
+const playTrack = (t: LibraryTrack) => requestPlay({ source: t.source, type: 'track', uri: t.uri ?? '', id: t.sourceId, title: t.title })
 
 /* Navigation interne album↔artiste : on n'a que des id → reconstruire un objet minimal */
 function openAlbumById(source: LibrarySource, id: string) {
@@ -853,7 +853,7 @@ async function onPlayContext(p: { source: LibrarySource; type: PlayType; id: str
 function playTrackByUri(uri: string) {
   const t = trackByUri.get(uri)
   if (!t) return
-  requestPlay({ source: t.source, type: 'track', uri: t.uri ?? uri, title: t.title })
+  requestPlay({ source: t.source, type: 'track', uri: t.uri ?? uri, id: t.sourceId, title: t.title })
 }
 
 /** ItemPlaylist row → lit la piste à l'offset */
