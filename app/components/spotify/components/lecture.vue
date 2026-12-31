@@ -151,6 +151,7 @@ function onWheelVolume(e: WheelEvent) {
 /* ── Shuffle / Repeat (valeurs serveur via LecteurState) ────────────────── */
 
 const shuffle = computed(() => activeLecteur.value?.shuffle ?? false)
+const smart = computed(() => activeLecteur.value?.smart_shuffle === true)
 const repeat  = computed(() => activeLecteur.value?.repeat  ?? 'off')
 
 function toggleShuffle() { ws.toggleShuffle(activeLecteur.value?.id) }
@@ -234,6 +235,15 @@ onMounted(() => {
                 <UIcon :name="iconForType(activeLecteur.device_type ?? activeLecteur.type)" class="w-3.5 h-3.5" />
                 <span class="truncate">{{ activeLecteur.name }}</span>
                 <UBadge v-if="!activeLecteur.alive" size="xs" color="error" variant="subtle">off</UBadge>
+                <UBadge
+                  v-if="track?.suggested"
+                  size="xs"
+                  color="primary"
+                  variant="subtle"
+                  title="Glissée par l'aléatoire intelligent"
+                >
+                  Suggestion
+                </UBadge>
               </span>
             </p>
             <!-- Qualité audio (clic → détail source / sortie) -->
@@ -296,7 +306,9 @@ onMounted(() => {
         <div class="col-span-6 flex flex-col items-center gap-1">
           <div class="flex items-center gap-4">
             <UButton
-              :color="shuffle ? 'primary' : 'neutral'" variant="ghost" icon="i-lucide-shuffle" size="sm" square
+              :color="shuffle ? 'primary' : 'neutral'" variant="ghost" size="sm" square
+              :icon="smart ? 'i-lucide-sparkles' : 'i-lucide-shuffle'"
+              :title="smart ? 'Aléatoire intelligent' : shuffle ? 'Aléatoire' : 'Aléatoire éteint'"
               @click="toggleShuffle"
             />
             <UButton

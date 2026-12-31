@@ -57,6 +57,8 @@ export interface TrackInfo {
   cover_url:   string | null
   duration_ms: number | null
   uri?:        string | null
+  /** piste glissée par l'aléatoire intelligent ; absent sinon */
+  suggested?: boolean
 }
 
 export interface TempInfo {
@@ -84,6 +86,8 @@ export interface LecteurState {
   playing:         boolean
   paused:          boolean
   shuffle:         boolean
+  /** présent seulement sur les lecteurs qui ont l'aléatoire intelligent (YouTube, SoundCloud, Deezer) */
+  smart_shuffle?: boolean
   repeat:          RepeatMode
   track:           TrackInfo | null
   temp:            TempInfo  | null

@@ -226,14 +226,15 @@ function _useLecteursWs() {
     /** Télécharge une piste (YouTube) via le lecteur — { videoId, format } */
     download:        (id: number | null | undefined, videoId: string, format = 'best') => withId('Lecteur.Download', id, { videoId, format }),
 
-    /** Active/désactive le shuffle */
+    /** Cycle aléatoire : éteint → aléatoire → intelligent → éteint ; l'intelligent seulement si le lecteur annonce smart_shuffle */
     toggleShuffle(id: number | null | undefined) {
       if (id == null) {
         toast.add({ title: 'Aucun lecteur sélectionné', color: 'warning' })
         return false
       }
-      const current = lecteursById.value[id]?.shuffle ?? false
-      return cmd('Lecteur.SetShuffle', { id, value: !current })
+      const l = lecteursById.value[id]
+      const value = !l?.shuffle ? true : l.smart_shuffle === false ? 'smart' : false
+      return cmd('Lecteur.SetShuffle', { id, value })
     },
 
     /** Cycle repeat : off → context → track → off */
