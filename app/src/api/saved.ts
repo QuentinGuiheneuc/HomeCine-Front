@@ -18,9 +18,15 @@ export async function addSavedTrack(track: LibraryTrack) {
   return http.post('/library/saved/tracks', { track })
 }
 
+/** Par numéro de ligne (GET /library/saved/tracks) ; les autres listes ne l'ont pas : removeSavedTrackByKey */
 export async function removeSavedTrack(id: number | string) {
   // id peut être un chemin fichier (fileplayer) → encoder pour ne pas casser la route
   return http.delete(`/library/saved/tracks/${encodeURIComponent(id)}`)
+}
+
+/** Retire un like par sa clé, depuis n'importe quelle liste ; aussi sur le compte du service. Déjà retiré : ok */
+export async function removeSavedTrackByKey(source: LibrarySource, sourceId: string) {
+  return http.delete('/library/saved/tracks', { params: { source, sourceId } })
 }
 
 /** Joue tous les titres aimés (routé par source) */

@@ -53,6 +53,8 @@ const props = withDefaults(defineProps<{
   /** Copiable dans les playlists maison (POST /library/db-playlists/import) */
   importable?: boolean
   importing?: boolean
+  /** Source de la playlist ; absente = Spotify (ancien écran spotify.vue) */
+  source?: string
 }>(), {
   playerHeight: 104,
   hasMore: false,
@@ -78,6 +80,9 @@ useIntersectionObserver(sentinel, ([entry]) => {
 
 /* ---------- Computed ---------- */
 const isLiked = computed(() => props.item?.id === 'liked')
+// seuls les likés Spotify passent par la collection Spotify ; les autres (Deezer, SoundCloud,
+// YouTube, fichiers) se lisent comme une playlist : /library/play { type: 'playlist', id: 'liked' }
+const isSpotifyLiked = computed(() => isLiked.value && (props.source ?? 'spotify') === 'spotify')
 const isRestricted = computed(() => !!props.item?.tracks?._restricted)
 
 const rows = computed<Track[]>(() =>
@@ -116,7 +121,7 @@ async function playLikedContext(offset = 0) {
 }
 
 function onHeaderPlay() {
-  if (isLiked.value) {
+  if (isSpotifyLiked.value) {
     // Titres likés -> collection
     return playLikedContext(0)
   }
@@ -127,7 +132,7 @@ function onHeaderPlay() {
 function onRowPlay(idx: number) {
   // piste d'une librairie coupée à ce compte : grisée, ne se lance pas (le serveur la refuserait)
   if (src(rows.value[idx]).playable === false) return
-  if (isLiked.value) {
+  if (isSpotifyLiked.value) {
     // Titres likés -> collection
     return playLikedContext(idx)
   }

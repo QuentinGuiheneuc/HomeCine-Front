@@ -27,7 +27,7 @@ async function load(next = 1) {
     page.value = next
     hasMore.value = res.hasMore
   } catch {
-    // serveur pas à jour (404) ou historique illisible : la section reste cachée
+    // serveur pas à jour (404) ou historique illisible : affiché comme vide
     if (next === 1) items.value = []
   } finally {
     loading.value = false
@@ -82,7 +82,7 @@ const dateLabel = (x: HistoryItem) =>
 </script>
 
 <template>
-  <section v-if="items.length" class="mb-3">
+  <section class="mb-3">
     <div class="flex items-center justify-between">
       <h2 class="text-xl font-bold">
         Écoutés récemment
@@ -98,6 +98,7 @@ const dateLabel = (x: HistoryItem) =>
           @click="load()"
         />
         <UButton
+          v-if="items.length"
           size="xs"
           variant="link"
           color="neutral"
@@ -113,6 +114,9 @@ const dateLabel = (x: HistoryItem) =>
       Un titre souvent passé n'est plus proposé par l'aléatoire intelligent : l'oublier lui redonne sa chance.
     </p>
 
+    <p v-if="!items.length && !loading" class="text-sm text-dimmed">
+      Rien d'écouté pour l'instant.
+    </p>
     <div class="space-y-1">
       <div
         v-for="x in items"

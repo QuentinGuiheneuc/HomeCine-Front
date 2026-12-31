@@ -11,8 +11,7 @@ import { getGenres, type Genre } from '@/src/api/genres'
 import { importDbPlaylist, createDbPlaylist } from '@/src/api/dbPlaylists'
 import { withSavedPlaylists } from '@/src/api/saved'
 import HScroll from '@/components/spotify/components/HScroll.vue'
-import HistorySection from '@/components/spotify/components/HistorySection.vue'
-import GenreTastesSection from '@/components/spotify/components/GenreTastesSection.vue'
+
 import { useLibrarySources } from '@/composables/useLibrarySources'
 
 const toast = useToast()
@@ -32,7 +31,7 @@ const emit = defineEmits<{
   (e: 'play-context',    payload: { source: LibrarySource; type: 'playlist' | 'album' | 'artist'; id: string; title?: string; kind?: string }): void
   (e: 'select-category', payload: LibraryCategory): void
   (e: 'select-genre',    genre: Genre): void
-  (e: 'open-trackliste'): void
+  (e: 'open-trackliste' | 'open-history'): void
 }>()
 
 /** Émet une demande de lecture de contexte (playlist/album/artiste) */
@@ -490,11 +489,18 @@ onMounted(async () => {
 
     <!-- ── Home (hors recherche) ── -->
     <div v-else class="space-y-8 px-3 sm:px-6 pt-4 sm:pt-8 pb-8">
-      <h1 class="text-xl sm:text-3xl font-bold">{{ greeting }}</h1>
-
-      <!-- Écoutés récemment : hors du squelette de chargement, pour ne pas le relire à chaque loadHome -->
-      <HistorySection @play-track="t => emit('play-track', t)" />
-      <GenreTastesSection />
+      <div class="flex items-center justify-between gap-2">
+        <h1 class="text-xl sm:text-3xl font-bold">{{ greeting }}</h1>
+        <!-- Écoutés récemment et genres de l'aléatoire intelligent : vue à part de /musique -->
+        <UButton
+          icon="i-lucide-history"
+          color="neutral"
+          variant="soft"
+          size="sm"
+          label="Historique et genres"
+          @click="emit('open-history')"
+        />
+      </div>
 
       <template v-if="loading">
         <section v-for="s in 3" :key="s">

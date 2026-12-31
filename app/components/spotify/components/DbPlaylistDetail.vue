@@ -5,8 +5,8 @@ import {
   deleteDbPlaylist, updateDbPlaylist,
   type DbPlaylist
 } from '@/src/api/dbPlaylists'
-import { coverOf as cover, sourceKey, type LibraryTrack } from '@/src/api/library'
-import { addSavedTrack, removeSavedTrack } from '@/src/api/saved'
+import { coverOf as cover, type LibraryTrack } from '@/src/api/library'
+import { addSavedTrack, removeSavedTrackByKey } from '@/src/api/saved'
 
 const props = defineProps<{ id: number | string; playerHeight?: number; currentKey?: string }>()
 const emit = defineEmits<{
@@ -55,7 +55,7 @@ async function removeTrack(t: LibraryTrack, i: number) {
 async function toggleLike(t: LibraryTrack) {
   const liked = !!(t as any).like
   try {
-    if (liked) { await removeSavedTrack(sourceKey(t)); (t as any).like = false }
+    if (liked) { await removeSavedTrackByKey(t.source, String(t.sourceId ?? '')); (t as any).like = false }
     else { await addSavedTrack(t); (t as any).like = true }
   } catch { toast.add({ title: 'Action impossible', color: 'error' }) }
 }

@@ -8,11 +8,13 @@ import ItemArtist     from '@/components/spotify/components/ItemArtist.vue'
 import DbPlaylistDetail from '@/components/spotify/components/DbPlaylistDetail.vue'
 import SavedDetail from '@/components/spotify/components/SavedDetail.vue'
 import TrackListView from '@/components/spotify/components/TrackListView.vue'
+import HistorySection from '@/components/spotify/components/HistorySection.vue'
+import GenreTastesSection from '@/components/spotify/components/GenreTastesSection.vue'
 import { useEventListener, until } from '@vueuse/core'
 import {
   getDbPlaylists, createDbPlaylist, addDbPlaylistTrack, playDbPlaylist, importDbPlaylist, type DbPlaylist
 } from '@/src/api/dbPlaylists'
-import { addSavedTrack, removeSavedTrack, addSavedArtist, addSavedPlaylist, unsavePlaylist } from '@/src/api/saved'
+import { addSavedTrack, removeSavedTrackByKey, addSavedArtist, addSavedPlaylist, unsavePlaylist } from '@/src/api/saved'
 import {
   getPlaylistTracks, getAlbumTracks, getArtistTracks, getArtistAlbumsPage, getProviders,
   getCategoryTracks, getTrackliste, getLikedByArtist, enrichTrack, searchEnrich, resolveCoverUrl,
@@ -53,7 +55,7 @@ const nowPlayingKey = computed(() => {
 })
 
 /* ─── Sélection courante ─────────────────────────────────────────────────── */
-type ViewType = 'home' | 'playlist' | 'album' | 'artist' | 'db' | 'saved' | 'tracks'
+type ViewType = 'home' | 'playlist' | 'album' | 'artist' | 'db' | 'saved' | 'tracks' | 'history'
 const viewType = ref<ViewType>('home')
 
 /* Vue « liste de pistes » : dossier fileplayer (category) ou toute la trackliste */
@@ -225,13 +227,14 @@ const contentKey = computed(() => {
   if (viewType.value === 'artist')   return `ar:${currentCtx.value?.id}`
   if (viewType.value === 'db')       return `db:${dbPlaylistId.value}`
   if (viewType.value === 'tracks')   return `tracks:${trackListTitle.value}`
+  if (viewType.value === 'history') return 'history'
   return 'home'
 })
 const currentName = computed(() =>
   viewType.value === 'playlist' ? playlistDetail.value?.name :
   viewType.value === 'album'    ? albumDetail.value?.name :
   viewType.value === 'artist'   ? artistDetail.value?.name :
-  viewType.value === 'tracks'   ? trackListTitle.value : ''
+  viewType.value === 'tracks'   ? trackListTitle.value : viewType.value === 'history' ? 'Historique et genres' : ''
 )
 const currentCover = computed(() =>
   viewType.value === 'playlist' ? playlistDetail.value?.images?.[0]?.url :
@@ -684,6 +687,13 @@ async function confirmEnrich() {
   finally { enrichWriting.value = false }
 }
 
+/* Écoutés récemment + genres de l'aléatoire intelligent (bouton à côté du bonjour) */
+function openHistory() {
+  navGo({ label: 'Historique et genres', run: () => openHistory() })
+  clearAll()
+  viewType.value = 'history'
+}
+
 async function openTrackliste() {
   navGo({ label: 'Tous les titres', run: () => openTrackliste() })
   clearAll()
@@ -895,7 +905,7 @@ async function onSaveTrack(t: LibraryTrack) {
   const liked = !!(t as any).like
   try {
     if (liked) {
-      await removeSavedTrack(sourceKey(t))
+      await removeSavedTrackByKey(t.source, String(t.sourceId ?? ''))
       ;(t as any).like = false
       toast.add({ title: 'Retiré des titres aimés', description: t.title, color: 'neutral', icon: 'i-lucide-heart-off' })
     } else {
@@ -903,6 +913,7 @@ async function onSaveTrack(t: LibraryTrack) {
       ;(t as any).like = true
       toast.add({ title: 'Titre aimé', description: t.title, color: 'success', icon: 'i-lucide-heart' })
     }
+    reloadSidebarDb() // « Titres likés » : son compte suit, l'entrée apparaît au 1er like et part au dernier
   } catch { toast.add({ title: 'Action impossible', color: 'error' }) }
 }
 /* Bascule le suivi d'une playlist. Meme forme que onSaveTrack : le serveur
@@ -1074,6 +1085,7 @@ onMounted(loadLecteurs)
                   :current-key="nowPlayingKey"
                   :liked="!!currentPlaylist?.like"
                   :importable="currentPlaylist?.source === 'youtube'"
+                  :source="currentCtx?.source"
                   :importing="importingPlaylist"
                   @toggle-save="currentPlaylist && onSavePlaylist(currentPlaylist)"
                   @import="onImportPlaylist"
@@ -1178,6 +1190,11 @@ onMounted(loadLecteurs)
                   @download-track="onDownloadTrack"
                 />
 
+                <div v-else-if="viewType === 'history'" class="space-y-8 px-1">
+                  <HistorySection @play-track="playTrack" />
+                  <GenreTastesSection />
+                </div>
+
                 <div v-else-if="!loading && !error" class="text-sm text-dimmed px-2">Aucune donnée disponible.</div>
               </div>
 
@@ -1199,6 +1216,7 @@ onMounted(loadLecteurs)
                   @select-category="openCategory"
                   @select-genre="openGenre"
                   @open-trackliste="openTrackliste"
+                  @open-history="openHistory"
                 />
               </div>
             </div>
