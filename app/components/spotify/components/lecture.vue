@@ -152,6 +152,9 @@ function onWheelVolume(e: WheelEvent) {
 
 const shuffle = computed(() => activeLecteur.value?.shuffle ?? false)
 const smart = computed(() => activeLecteur.value?.smart_shuffle === true)
+// absents d'un lecteur arrêté et de l'entrée audio : boutons grisés
+const canShuffle = computed(() => activeLecteur.value?.shuffle != null)
+const canRepeat = computed(() => activeLecteur.value?.repeat != null)
 const repeat  = computed(() => activeLecteur.value?.repeat  ?? 'off')
 
 function toggleShuffle() { ws.toggleShuffle(activeLecteur.value?.id) }
@@ -309,6 +312,7 @@ onMounted(() => {
               :color="shuffle ? 'primary' : 'neutral'" variant="ghost" size="sm" square
               :icon="smart ? 'i-lucide-sparkles' : 'i-lucide-shuffle'"
               :title="smart ? 'Aléatoire intelligent' : shuffle ? 'Aléatoire' : 'Aléatoire éteint'"
+              :disabled="!canShuffle"
               @click="toggleShuffle"
             />
             <UButton
@@ -336,6 +340,7 @@ onMounted(() => {
               :color="repeat !== 'off' ? 'primary' : 'neutral'" variant="ghost"
               :icon="repeat === 'track' ? 'i-lucide-repeat-1' : 'i-lucide-repeat'"
               size="sm" square
+              :disabled="!canRepeat"
               @click="cycleRepeat"
             />
           </div>

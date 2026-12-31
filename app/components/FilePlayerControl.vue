@@ -132,7 +132,15 @@ onMounted(() => {
 
       <!-- Transport -->
       <div class="flex items-center justify-center gap-3">
-        <UButton :color="shuffle ? 'primary' : 'neutral'" variant="ghost" icon="i-lucide-shuffle" size="sm" square @click="toggleShuffle" />
+        <UButton
+          :color="shuffle ? 'primary' : 'neutral'"
+          variant="ghost"
+          icon="i-lucide-shuffle"
+          size="sm"
+          square
+          :disabled="lecteur?.shuffle == null"
+          @click="toggleShuffle"
+        />
         <UButton variant="ghost" color="neutral" icon="i-lucide-skip-back" size="sm" square @click="prev" />
         <UButton size="lg" square class="rounded-full h-11 w-11 justify-center items-center" @click="togglePlay">
           <UIcon :name="isPlaying ? 'i-lucide-pause' : 'i-lucide-play'" class="w-5 h-5" />
@@ -141,6 +149,7 @@ onMounted(() => {
         <UButton
           :color="repeat !== 'off' ? 'primary' : 'neutral'" variant="ghost"
           :icon="repeat === 'track' ? 'i-lucide-repeat-1' : 'i-lucide-repeat'"
+          :disabled="lecteur?.repeat == null"
           size="sm" square @click="cycleRepeat"
         />
       </div>

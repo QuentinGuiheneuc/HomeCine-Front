@@ -87,10 +87,11 @@ export interface LecteurState {
   alive:           boolean
   playing:         boolean
   paused:          boolean
-  shuffle:         boolean
+  /** shuffle et repeat : absents d'un lecteur arrêté et de l'entrée audio */
+  shuffle?:        boolean
   /** présent seulement sur les lecteurs qui ont l'aléatoire intelligent (YouTube, SoundCloud, Deezer) */
   smart_shuffle?: boolean
-  repeat:          RepeatMode
+  repeat?:         RepeatMode
   track:           TrackInfo | null
   temp:            TempInfo  | null
   queue:           QueueItem[] | null
