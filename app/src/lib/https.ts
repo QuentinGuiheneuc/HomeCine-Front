@@ -125,6 +125,22 @@ export async function getOnce(url: string, params?: Record<string, unknown>): Pr
   return { data: structuredClone((await p).data) }
 }
 
+/** Option (Paramètres → Sécurité) : attendre qu'un autre onglet renouvelle la session avant de la déclarer morte */
+export const ATTENDRE_AUTRE_ONGLET = 'hc-auth-autre-onglet'
+
+/* Deux onglets partagent les cookies mais pas `refreshing` : ils envoient le même REFRESH_TOKEN,
+   qui ne sert qu'une fois ; le second reçoit 401 alors que le premier va poser un TOKEN neuf.
+   On guette ce cookie 2 s avant d'abandonner. navigator.locks ne marche pas ici : http sur le réseau local. */
+async function jetonDUnAutreOnglet(avant: string | null): Promise<string | null> {
+  if (localStorage.getItem(ATTENDRE_AUTRE_ONGLET) !== 'true') return null
+  for (let i = 0; i < 10; i++) {
+    await new Promise(r => setTimeout(r, 200))
+    const t = getCookie(CookieName.TOKEN)
+    if (t && t !== avant) return t
+  }
+  return null
+}
+
 /**
  * Refresh partagé (utilisable hors axios, ex. WebSocket sur Lecteur.AuthError).
  * Une seule requête /refresh à la fois : les appels concurrents attendent la même.
@@ -133,12 +149,13 @@ export async function getOnce(url: string, params?: Record<string, unknown>): Pr
 export function refreshAccessToken(): Promise<string | null> {
   if (typeof window === 'undefined') return Promise.resolve(null)
 
+  const avant = getCookie(CookieName.TOKEN)
   refreshing ??= authHttp.post<{ access_token: string }>('/refresh')
     .then(({ data }) => {
       setCookie(CookieName.TOKEN, data.access_token)
       return data.access_token
     })
-    .catch(() => null)
+    .catch(() => jetonDUnAutreOnglet(avant))
     .finally(() => { refreshing = null })
   return refreshing
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import * as z from 'zod'
 import type { FormError, FormSubmitEvent } from '@nuxt/ui'
-import http from '@/src/lib/https'
+import http, { ATTENDRE_AUTRE_ONGLET } from '@/src/lib/https'
+import { useStorage } from '@vueuse/core'
 
 const toast = useToast()
 const { user } = useCurrentUser()
@@ -26,6 +27,9 @@ const validate = (state: Partial<PasswordSchema>): FormError[] => {
   }
   return errors
 }
+
+// lu par src/lib/https.ts à chaque renouvellement refusé ; propre à ce navigateur
+const attendreAutreOnglet = useStorage(ATTENDRE_AUTRE_ONGLET, false)
 
 const saving = ref(false)
 /* PUT /user/<mon id> : son propre mot de passe demande l'ancien (403 s'il est faux, 429 après dix refus) */
@@ -86,4 +90,15 @@ async function onSubmit(e: FormSubmitEvent<PasswordSchema>) {
     </UForm>
   </UPageCard>
 
+  <UPageCard
+    title="Plusieurs onglets"
+    description="Deux onglets ouverts peuvent renouveler la session en même temps : le second est alors renvoyé à la connexion alors que la session est bonne."
+    variant="subtle"
+    class="mt-4"
+  >
+    <USwitch
+      v-model="attendreAutreOnglet"
+      label="Attendre l'autre onglet (2 s) avant de renvoyer à la connexion"
+    />
+  </UPageCard>
 </template>
