@@ -20,7 +20,7 @@ type Deps = {
 export function useDeviceBus(deps: Deps) {
   const { usb, cfgPcms, setDefaultPcm, upsertPcm, deletePcm, ok, ko, info } = deps
 
-  const busName = ref('alsa_bus')
+  const busName = ref('hc_bus')
   const busCards = ref<BusCard[]>([])
   const busRows = ref<BindRow[]>([])
 
@@ -30,7 +30,7 @@ export function useDeviceBus(deps: Deps) {
 
   const busIssues = computed(() => {
     const issues: string[] = []
-    if (!busName.value.trim()) issues.push('Nom BUS requis')
+    if (!/^hc_[\w-]{1,40}$/.test(busName.value)) issues.push('Nom BUS : hc_ puis lettres sans accent, chiffres, _ ou -')
     if (!busCards.value.length) issues.push('Ajoute au moins une carte')
 
     const paths = busCards.value.map(c => c.usbByPath)
@@ -145,7 +145,7 @@ export function useDeviceBus(deps: Deps) {
   }
 
   function createNewBusCard() {
-    busName.value = 'alsa_bus'
+    busName.value = 'hc_bus'
     busCards.value = []
     busRows.value = []
 

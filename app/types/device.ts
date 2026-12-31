@@ -44,7 +44,16 @@ export type AlsaPcmDef = {
   [k: string]: unknown
 }
 
+/** GET /alsa/config d'un HP (HomeCine-Client docs/API.md, « Configuration ALSA ») */
 export type Cfg = {
+  /** seul champ qui ouvre l'écriture, et seulement à true ; absent : HP pas à jour */
+  modifiable?: boolean
+  /** false : des changements attendent un Apply */
+  applique?: boolean
+  /** pourquoi ce n'est pas modifiable ou pas appliqué */
+  erreur?: string
+  /** le mélangeur partagé, null sans lui ; `carte` est refusée comme slave */
+  partage?: { pcm: string, canaux: number, carte: string, sources: string[] } | null
   managed?: boolean
   raw?: string
   setDefaultPcm?: string

@@ -44,8 +44,8 @@ const addsnapcli = ref<Snapclient | null>(null)
 const route = useRoute()
 const id = Number(route.params.id)
 const hp = computed<Hp | null>(() => (device.value?.ip ? { ip: device.value.ip, port: device.value.port } : null))
-// Editable = /etc/asound.conf autogénéré
-const isManaged = computed(() => cfg.value?.managed !== false)
+// seul `modifiable === true` ouvre l'écriture : absent = HP pas à jour, false = ~/.asoundrc d'un autre
+const isManaged = computed(() => cfg.value?.modifiable === true)
 // écrire ALSA et ajouter un snapclient : droit `systeme` (403 sinon) ; lire, démarrer, arrêter : tous
 const { peut } = useCurrentUser()
 const editable = computed(() => isManaged.value && peut('systeme'))
@@ -61,6 +61,8 @@ const cfgPcms = computed<AlsaPcmDef[]>(() =>
   Array.isArray(cfg.value?.pcms) ? cfg.value!.pcms : []
 )
 const cfgPcmNames = computed(() => new Set(cfgPcms.value.map(p => p?.name).filter(Boolean)))
+// la carte du mélangeur est refusée comme slave : il la tient en exclusivité
+const usbLibres = computed(() => usb.value.filter(u => u.alsaId !== cfg.value?.partage?.carte))
 
 /* Parametres ip/port du device courant ; signale et renvoie null s'il n'est pas charge. */
 function devPar() {
@@ -94,6 +96,8 @@ async function fetchAll() {
       !cleanedCtlDefaultCard
       && cfg.value
       && cfg.value.managed !== false
+      // HP à jour : ctlDefaultCard est un vrai champ, et PUT remplace tout sans vérifier
+      && cfg.value.modifiable === undefined
       && peut('systeme')
       && (cfg.value as Record<string, unknown>).ctlDefaultCard !== undefined
     ) {
@@ -117,7 +121,9 @@ async function fetchAll() {
     setDefaultPcm.value = cfg.value?.setDefaultPcm || ''
     snapcli.value = Array.isArray(snapcl.data?.instances) ? snapcl.data.instances : null
   } catch (e: any) {
-    ko(e?.message || 'Fetch failed')
+    // rien lu, rien d'écrit : sans cfg, l'écriture reste fermée
+    cfg.value = null
+    ko(apiError(e, e?.message || 'Fetch failed'))
   } finally {
     loading.value = false
   }
@@ -145,7 +151,7 @@ async function fetchSnap() {
 async function upsertPcm(pcmDef: any) {
   const par = devPar()
   if (!par) return
-  if (!isManaged.value) return ko('Config non gérée. Édition désactivée.')
+  if (!isManaged.value) return ko(cfg.value?.erreur || 'ALSA en lecture seule sur ce HP')
   try {
     // IMPORTANT: ton router fait JSON.parse(req.body?.pcm ?? req.body)
     // => il faut envoyer une STRING dans "pcm"
@@ -156,20 +162,20 @@ async function upsertPcm(pcmDef: any) {
       void fetchAll()
     }, 1000)
   } catch (e: any) {
-    ko(e?.message || 'POST /alsa/pcms failed')
+    ko(apiError(e, e?.message || 'POST /alsa/pcms failed'))
   }
 }
 
 async function deletePcm(name: string) {
   const par = devPar()
   if (!par) return
-  if (!isManaged.value) return ko('Config non gérée. Édition désactivée.')
+  if (!isManaged.value) return ko(cfg.value?.erreur || 'ALSA en lecture seule sur ce HP')
   try {
     await http.delete(`/alsa/pcms/${encodeURIComponent(name)}`, par)
     ok(`PCM supprimé: ${name}`)
     await fetchAll()
   } catch (e: any) {
-    ko(e?.message || 'DELETE failed')
+    ko(apiError(e, e?.message || 'DELETE failed'))
   }
 }
 
@@ -185,7 +191,7 @@ async function applyAsound() {
     ok('Apply OK')
     await fetchAll()
   } catch (e: any) {
-    ko(e?.message || 'Apply failed')
+    ko(apiError(e, e?.message || 'Apply failed'))
   }
 }
 
@@ -197,12 +203,13 @@ async function rollbackAsound() {
     ok('Rollback OK')
     await fetchAll()
   } catch (e: any) {
-    ko(e?.message || 'Rollback failed')
+    // 400 : rien à remettre
+    ko(apiError(e, e?.message || 'Rollback failed'))
   }
 }
 
 // ---------- Options UI ----------
-const usbOptionsByPath = computed(() => usb.value.map(u => {
+const usbOptionsByPath = computed(() => usbLibres.value.map(u => {
   const short = u.byPath.includes('usb-') ? ('USB ' + u.byPath.split('usb-')[1]) : u.byPath
   return { label: `${short} (${u.alsaId}) [card${u.card}]`, value: u.byPath }
 }))
@@ -226,14 +233,22 @@ const usefulOptions = computed(() =>
 
 const sourceOptions = computed(() => {
   const opts: { label: string, value: string }[] = []
+  const partage = cfg.value?.partage
 
-  if (bus.busName.value) {
-    opts.push({ label: `BUS: ${bus.busName.value}`, value: bus.busName.value })
+  // avec le mélangeur, le HP n'accepte que ses sources, les hc_* enregistrés et une autre carte
+  if (partage) {
+    opts.push({ label: `Mélangeur partagé (${partage.canaux} canaux)`, value: partage.pcm })
+    for (const s of partage.sources) opts.push({ label: `Mélangeur : ${s}`, value: s })
+    for (const p of cfgPcms.value) opts.push({ label: `PCM: ${p.name}`, value: p.name })
+  } else {
+    if (bus.busName.value) {
+      opts.push({ label: `BUS: ${bus.busName.value}`, value: bus.busName.value })
+    }
+    for (const p of usefulOptions.value) opts.push({ label: `PCM: ${p.label}`, value: p.value })
   }
-  for (const p of usefulOptions.value) opts.push({ label: `PCM: ${p.label}`, value: p.value })
 
   // plughw direct
-  for (const u of usb.value) {
+  for (const u of usbLibres.value) {
     const short = u.byPath.includes('usb-') ? ('USB ' + u.byPath.split('usb-')[1]) : u.byPath
     opts.push({ label: `Card: ${short} (${u.alsaId}) → plughw`, value: u.plughw })
   }
@@ -247,7 +262,7 @@ const sourceOptions = computed(() => {
 // BUS UX (multi) — state + actions in useDeviceBus()
 // =======================
 const bus = useDeviceBus({
-  usb,
+  usb: usbLibres,
   cfgPcms,
   setDefaultPcm,
   upsertPcm,
@@ -267,12 +282,19 @@ const zones = ref<ZoneRow[]>([
   { name: 'ZoneA', L: 0, R: 1 },
   { name: 'ZoneB', L: 2, R: 3 }
 ])
+// le mélangeur lui-même a les canaux de la carte (le HP refuse un autre nombre pour `partage`) ;
+// ses autres sources (partage_bt_2ch, partage_snap_avant…) ont les leurs, à choisir
+function canauxPartage(source: string, canaux: Ref<number>) {
+  const p = cfg.value?.partage
+  if (p && (source === p.pcm || source === 'partage')) canaux.value = p.canaux
+}
+watch(zonesSource, s => canauxPartage(s, zonesSourceChannels))
 
 const zonesIssues = computed(() => {
   const issues: string[] = []
   if (!zonesSource.value) issues.push('Choisis une source')
   for (const z of zones.value) {
-    if (!z.name.trim()) issues.push('Nom zone vide')
+    if (!/^[\w-]{1,40}$/.test(z.name)) issues.push(`${z.name || '(vide)'} : lettres sans accent, chiffres, _ ou -`)
     if (z.L < 0 || z.L >= zonesSourceChannels.value) issues.push(`${z.name}: L hors plage`)
     if (z.R < 0 || z.R >= zonesSourceChannels.value) issues.push(`${z.name}: R hors plage`)
     if (z.L === z.R) issues.push(`${z.name}: L=R`)
@@ -311,9 +333,10 @@ async function saveZones() {
       name: `hc_${z.name}`,
       type: 'route',
       slave: { pcm: zonesSource.value, channels: zonesSourceChannels.value },
+      // in : canal de ce qui joue (0 gauche, 1 droite), out : canal de la source. L'inverse est muet
       ttable: [
-        { in: z.L, out: 0, gain: 1.0 },
-        { in: z.R, out: 1, gain: 1.0 }
+        { in: 0, out: z.L, gain: 1.0 },
+        { in: 1, out: z.R, gain: 1.0 }
       ],
       hint: { show: true, description: `${z.name} (ch${z.L}/${z.R})` }
     }
@@ -325,7 +348,7 @@ async function saveZones() {
     ok(`Zones sauvegardées: ${zones.value.length} PCM(s)`)
     await fetchAll()
   } catch (e: any) {
-    ko(e?.message || 'Save zones failed')
+    ko(apiError(e, e?.message || 'Save zones failed'))
   }
 }
 
@@ -345,12 +368,14 @@ const routeL = ref<number>(0)
 const routeR = ref<number>(1)
 const routeMono = ref<number>(2)
 const routeCopyN = ref<number>(2)
+watch(pcmSource, s => canauxPartage(s, pcmSourceChannels))
 
+/* ttable : in = canal de ce qui joue, out = canal de la source (HomeCine-Client docs/API.md) */
 function inferRouteMode(def: AlsaPcmDef) {
   const t = def?.ttable || []
-  if (t.length === 2 && t[0]?.out === 0 && t[1]?.out === 1) {
-    if (t[0]?.in === t[1]?.in) return { mode: 'mono' as const, mono: t[0].in }
-    return { mode: 'stereo' as const, L: t[0].in, R: t[1].in }
+  if (t.length === 2 && t[0]?.in === 0 && t[1]?.in === 1) {
+    if (t[0].out === t[1].out) return { mode: 'mono' as const, mono: t[0].out }
+    return { mode: 'stereo' as const, L: t[0].out, R: t[1].out }
   }
   const seq = t.length >= 1 && t.every((x, i) => x.in === i && x.out === i)
   if (seq) return { mode: 'copy' as const, n: t.length }
@@ -387,22 +412,23 @@ function resetBuilder() {
 }
 
 function saveRoutePcm() {
-  if (!isManaged.value) return ko('Config non gérée. Édition désactivée.')
+  if (!isManaged.value) return ko(cfg.value?.erreur || 'ALSA en lecture seule sur ce HP')
   const name = pcmName.value.trim()
   if (!name) return ko('Nom PCM requis')
-  if (!/^[a-zA-Z0-9_.-]+$/.test(name)) return ko('Nom invalide (a-zA-Z0-9_.-)')
+  if (!/^hc_[\w-]{1,40}$/.test(name)) return ko('Nom invalide : hc_ puis lettres sans accent, chiffres, _ ou -')
   if (!pcmSource.value) return ko('Source requise')
 
   let ttable: any[] = []
   if (routeMode.value === 'stereo') {
     ttable = [
-      { in: routeL.value, out: 0, gain: 1.0 },
-      { in: routeR.value, out: 1, gain: 1.0 }
+      { in: 0, out: routeL.value, gain: 1.0 },
+      { in: 1, out: routeR.value, gain: 1.0 }
     ]
   } else if (routeMode.value === 'mono') {
+    // un seul haut-parleur : gauche et droite à 0,5 pour ne pas saturer
     ttable = [
-      { in: routeMono.value, out: 0, gain: 1.0 },
-      { in: routeMono.value, out: 1, gain: 1.0 }
+      { in: 0, out: routeMono.value, gain: 0.5 },
+      { in: 1, out: routeMono.value, gain: 0.5 }
     ]
   } else {
     const n = Math.max(1, Math.min(routeCopyN.value, pcmSourceChannels.value))
@@ -578,14 +604,17 @@ onMounted(async () => {
   await fetchDevices()
   await fetchAll()
   // init BUS cards if empty
-  if (!bus.busCards.value.length && usb.value.length) {
+  if (!bus.busCards.value.length && usbLibres.value.length) {
     bus.addBusCard()
-    if (usb.value[1]) bus.addBusCard()
+    if (usbLibres.value[1]) bus.addBusCard()
     bus.autoFillBus()
   }
 
   // init sources
-  if (!zonesSource.value && usefulOptions.value[0]) zonesSource.value = usefulOptions.value[0].value
+  if (!zonesSource.value) zonesSource.value = cfg.value?.partage?.pcm || usefulOptions.value[0]?.value || ''
+  // zones proposées d'office : un mélangeur à 2 canaux n'a pas de ZoneB (2/3)
+  const canaux = cfg.value?.partage?.canaux
+  if (canaux) zones.value = zones.value.filter(z => z.L < canaux && z.R < canaux)
   if (!pcmSource.value) pcmSource.value = zonesSource.value || bus.busName.value
 })
 </script>
@@ -599,8 +628,24 @@ onMounted(async () => {
           <UIcon name="i-lucide-speaker" class="w-5 h-5" />
           <div class="font-medium">{{ device?.name }}</div>
           <UBadge v-if="loading" variant="subtle" color="neutral" class="text-[10px]">Chargement…</UBadge>
-          <UBadge v-if="!isManaged" variant="subtle" color="info" class="text-[10px]">
+          <UBadge v-if="cfg?.partage" variant="subtle" color="info" class="text-[10px]">
             Mélangeur partagé HomeCine
+          </UBadge>
+          <UBadge
+            v-if="cfg && !isManaged"
+            variant="subtle"
+            color="warning"
+            class="text-[10px]"
+          >
+            {{ cfg.erreur || (cfg.modifiable === undefined ? 'HP à mettre à jour : lecture seule' : 'Lecture seule') }}
+          </UBadge>
+          <UBadge
+            v-else-if="cfg?.applique === false"
+            variant="subtle"
+            color="warning"
+            class="text-[10px]"
+          >
+            Changements à appliquer (Apply)
           </UBadge>
         </div>
         <div class="flex gap-2">
@@ -618,8 +663,7 @@ onMounted(async () => {
             >
               Rollback
             </UButton>
-            <!-- mélangeur partagé (managed:false) : le HP refuse Apply mais pas Rollback, qui
-                 remettrait une ancienne sauvegarde à sa place et peut couper le son -->
+            <!-- Apply et Rollback ne touchent que ~/.asoundrc, et seulement si `modifiable` -->
             <!-- onglet Snapcats : Apply enregistre les snapclients (/snap/save, ouvert à tous) -->
             <UButton
               v-if="tab === 'snapcats' || peut('systeme')"
@@ -902,7 +946,7 @@ onMounted(async () => {
             </div>
             <div class="space-y-1">
               <div class="text-xs text-dimmed">Sortie</div>
-              <div class="text-xs text-dimmed">Mono → L/R</div>
+              <div class="text-xs text-dimmed">G + D → ce canal (gain 0,5)</div>
             </div>
             <div class="space-y-1">
               <div class="text-xs text-dimmed">2ch</div>

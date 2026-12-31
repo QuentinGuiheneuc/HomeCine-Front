@@ -129,7 +129,7 @@ function cardChannelOptions(cardKey: string): SelectOption[] {
       <div class="grid gap-4 md:grid-cols-3">
         <div class="md:col-span-2 space-y-1">
           <div class="text-xs text-dimmed">Nom BUS (pcm)</div>
-          <UInput v-model="busName" placeholder="alsa_bus" />
+          <UInput v-model="busName" placeholder="hc_bus" />
         </div>
         <div class="space-y-1">
           <div class="text-xs text-dimmed">Total canaux</div>
