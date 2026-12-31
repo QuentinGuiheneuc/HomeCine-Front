@@ -138,7 +138,7 @@ const dateLabel = (x: HistoryItem) =>
             {{ x.title ?? '—' }}
           </p>
           <p class="text-xs text-dimmed truncate">
-            {{ x.artists.join(', ') || '—' }}
+            {{ x.artists.join(', ') || '—' }}<span v-if="x.year"> · {{ x.year }}</span>
           </p>
         </div>
         <span class="hidden sm:block text-[11px] text-dimmed text-right shrink-0">

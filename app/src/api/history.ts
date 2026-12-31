@@ -22,6 +22,8 @@ export interface HistoryItem {
   lastAt: number
   /** genres Deezer du titre ; vide si introuvable ou pas encore cherché */
   genres?: string[]
+  /** année de sortie (Deezer) ; null si introuvable ou pas encore cherchée */
+  year?: number | null
 }
 
 const srcParam = (sources?: LibrarySource[]) => (sources?.length ? sources.join(',') : undefined)
@@ -64,4 +66,22 @@ export async function getTasteGenres(): Promise<TasteGenre[]> {
 /** Le nom va dans le corps, tel que reçu (« Rap/Hip Hop » a une barre oblique) */
 export async function setTasteGenre(genre: string, choice: TasteChoice) {
   return http.put('/library/tastes/genres', { genre, choice })
+}
+
+/* ── Année de naissance (docs/generations.md) : donnée personnelle, chacun la sienne ── */
+
+export interface Generation {
+  birthYear: number | null
+  /** période favorisée (12 à 22 ans), calculée par le serveur ; null sans année */
+  from: number | null
+  to: number | null
+}
+
+export async function getGeneration(): Promise<Generation> {
+  return (await http.get('/library/tastes/generation')).data
+}
+
+/** Entier de 1900 à l'année en cours ; null la retire */
+export async function setGeneration(birthYear: number | null) {
+  return http.put('/library/tastes/generation', { birthYear })
 }
