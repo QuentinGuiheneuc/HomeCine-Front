@@ -23,7 +23,7 @@ type LayoutDef = {
 type EqPayload = {
   layouts: Record<string, LayoutDef>
   eqListe: Record<string, any[]>
-  configLayouts?: { rate: number; config: string } & Pick<EqTemplate, 'channel_fx' | 'reverb_room' | 'fx_bypass'>
+  configLayouts?: { rate: number; config: string } & Pick<EqTemplate, 'channel_fx' | 'reverb_room' | 'fx_bypass' | 'gain_in_db' | 'gain_out_db'>
   /** order = ordre effectif des canaux du profil */
   config?: { order?: string[] }
 }
@@ -33,7 +33,7 @@ type ApiPreset = {
   name: string
   description?: string
   /** config du profil en base (celle que PUT /eq/:id remplace) */
-  config?: Record<string, unknown> & Pick<EqTemplate, 'channel_fx' | 'reverb_room' | 'fx_bypass'>
+  config?: Record<string, unknown> & Pick<EqTemplate, 'channel_fx' | 'reverb_room' | 'fx_bypass' | 'gain_in_db' | 'gain_out_db'>
   /* null quand le profil ne se charge pas (ex. layout supprimé) : `error` dit pourquoi */
   eq: EqPayload | null
   error?: string
@@ -127,8 +127,18 @@ const fxBypass = computed({
   set: v => majEffets({ fx_bypass: v })
 })
 
+/* Gains d'entrée et de sortie du profil : même chemin que les effets, rechargés à chaud */
+const gainIn = computed({
+  get: () => selectedPreset.value?.config?.gain_in_db ?? selectedPreset.value?.eq?.configLayouts?.gain_in_db,
+  set: (v) => { if (typeof v === 'number' && Number.isFinite(v)) majEffets({ gain_in_db: v }) }
+})
+const gainOut = computed({
+  get: () => selectedPreset.value?.config?.gain_out_db ?? selectedPreset.value?.eq?.configLayouts?.gain_out_db,
+  set: (v) => { if (typeof v === 'number' && Number.isFinite(v)) majEffets({ gain_out_db: v }) }
+})
+
 let fxTimer: ReturnType<typeof setTimeout> | null = null
-function majEffets(part: Pick<EqTemplate, 'channel_fx' | 'reverb_room' | 'fx_bypass'>) {
+function majEffets(part: Pick<EqTemplate, 'channel_fx' | 'reverb_room' | 'fx_bypass' | 'gain_in_db' | 'gain_out_db'>) {
   const p = selectedPreset.value
   if (!p?.eq?.configLayouts || !p.config || p.id == null) return
   // les deux copies : /eq/q (Sauvegarder) renvoie configLayouts fusionné à config
@@ -303,6 +313,8 @@ function draw() {
   const h = rect.height
   const padL = 56, padR = 14, padT = 14, padB = 28
   const r = dbRange.value
+  // le son entendu : gain d'entrée, puis les bandes (linéaires), puis gain de sortie
+  const decalage = (gainIn.value ?? 0) + (gainOut.value ?? 0)
   const fMin = 20
   const fMax = Math.min(20000, fs.value / 2 - 1)
   const colorGrid = cssVar('--ui-eq-5')
@@ -357,7 +369,7 @@ function draw() {
   ctx.lineWidth = 2
   ctx.beginPath()
   for (let i = 0; i < pts.length; i++) {
-    const x = xFromF(pts[i].f), y = yFromDb(pts[i].db)
+    const x = xFromF(pts[i].f), y = yFromDb(pts[i].db + decalage)
     if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
   }
   ctx.stroke()
@@ -372,7 +384,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("resize", scheduleDraw)
   cancelAnimationFrame(raf)
 })
-watch([eqCurve, dbRange], scheduleDraw)
+watch([eqCurve, dbRange, gainIn, gainOut], scheduleDraw)
 </script>
 
 <template>
@@ -423,6 +435,25 @@ watch([eqCurve, dbRange], scheduleDraw)
             <div class="min-w-[160px]">
               <div class="text-sm text-dimmed mb-1">dB range (±)</div>
               <UInput v-model.number="dbRange" type="number" :min="6" :max="36" />
+            </div>
+            <div class="ms-auto flex gap-3">
+              <div class="w-[120px]">
+                <div class="text-sm text-dimmed mb-1">
+                  Gain entrée (dB)
+                </div>
+                <UInput v-model.number="gainIn" type="number" step="0.5" />
+              </div>
+              <div class="w-[120px]">
+                <div class="text-sm text-dimmed mb-1">
+                  Gain sortie (dB)
+                </div>
+                <UInput
+                  v-model.number="gainOut"
+                  type="number"
+                  step="0.5"
+                  :max="12"
+                />
+              </div>
             </div>
             <div class="ms-auto flex flex-wrap gap-2">
               <UButton size="sm" color="neutral" variant="soft" @click="addBand('highpass')">+ HPF</UButton>
