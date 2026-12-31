@@ -713,7 +713,8 @@ function playTracks(tracks: LibraryTrack[], source: LibrarySource, title: string
     }
   })
 }
-const playTrack = (t: LibraryTrack) => requestPlay({ source: t.source, type: 'track', uri: t.uri ?? '', title: t.title })
+// sans uri (historique d'écoute), /library/play prend l'id du titre
+const playTrack = (t: LibraryTrack) => requestPlay({ source: t.source, type: 'track', uri: t.uri ?? '', id: t.sourceId ?? t.id, title: t.title })
 
 /* Navigation interne album↔artiste : on n'a que des id → reconstruire un objet minimal */
 function openAlbumById(source: LibrarySource, id: string) {
