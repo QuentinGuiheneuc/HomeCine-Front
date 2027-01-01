@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sourceDe } from '@/utils/sources'
 import { ref, watch } from 'vue'
 import {
   getDbPlaylist, removeDbPlaylistTrack, moveDbPlaylistTrack,
@@ -184,7 +185,7 @@ async function saveName() {
           />
           <span class="text-xs tabular-nums text-dimmed shrink-0">{{ toTime(t.durationMs ?? t.duration_ms, '') }}</span>
           <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-            <UButton v-if="isYoutube(t)" size="2xs" variant="ghost" color="neutral" icon="i-lucide-download" title="Télécharger" @click="emit('download-track', t)" />
+            <UButton v-if="sourceDe(t).telecharger" size="2xs" variant="ghost" color="neutral" icon="i-lucide-download" title="Télécharger" @click="emit('download-track', t)" />
             <UButton
               size="2xs"
               variant="ghost"

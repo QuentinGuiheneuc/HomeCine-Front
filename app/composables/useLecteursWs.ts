@@ -3,6 +3,7 @@ import type { LecteurState, HeartbeatEntry, QueueItem, RepeatMode } from '@/type
 import { wsProxyUrl } from '@/utils/ws'
 import { refreshAccessToken } from '@/src/lib/https'
 import { createWs } from './useWs'
+import { sourceDe } from '@/utils/sources'
 
 /**
  * useLecteursWs — états temps réel des lecteurs via WebSocket
@@ -257,7 +258,7 @@ function _useLecteursWs() {
       // withId('Lecteur.TogglePlayPause', id)
       const l = lecteursById.value[id]
       const ok = cmd('Lecteur.TogglePlayPause', { id })
-      if (ok && l?.type === 'spotify' && !l.playing) {
+      if (ok && sourceDe(l?.type).demarrageLent && !l?.playing) {
         attente.value.add(id)
         // shortcut: sans réponse du lecteur, l'attente tombe d'elle-même ; un 2e ▶ dans les 20 s la lève plus tôt
         setTimeout(() => attente.value.delete(id), 20000)

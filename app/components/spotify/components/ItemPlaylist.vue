@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sourceDe } from '@/utils/sources'
 
 /* ---------- Types ---------- */
 type Image = { url: string; width?: number | null; height?: number | null }
@@ -52,8 +53,6 @@ const props = withDefaults(defineProps<{
   /** Copiable dans les playlists maison (POST /library/db-playlists/import) */
   importable?: boolean
   importing?: boolean
-  /** Source de la playlist ; absente = Spotify (ancien écran spotify.vue) */
-  source?: string
 
 }>(), {
   playerHeight: 104,
@@ -228,7 +227,7 @@ function onRowPlay(idx: number) {
         <!-- Like + télécharger + durée -->
         <div class="flex items-center justify-end gap-1">
           <UButton
-            v-if="isYoutube(src(t))"
+            v-if="sourceDe(src(t)).telecharger"
             icon="i-lucide-download" size="2xs" variant="ghost" color="neutral"
             title="Télécharger"
             class="opacity-0 group-hover:opacity-100"

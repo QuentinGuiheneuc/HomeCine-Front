@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { useLecteursWs } from '@/composables/useLecteursWs'
+import { sourceDe } from '@/utils/sources'
 
 const { isLecteurSlideoverOpen, activeLecteurId } = useDashboard()
 const ws = useLecteursWs()
 const toast = useToast()
 
 /** Types gérant une file (réinitialisable via Lecteur.ClearQueue) */
-const QUEUE_TYPES = ['fileplayer', 'youtube', 'deezer']
-const canReset = (type?: string) => QUEUE_TYPES.includes((type ?? '').toLowerCase())
+const canReset = (type?: string) => !!sourceDe(type).file
 
 /** Réinitialise le lecteur : vide la file ET stoppe la lecture */
 function resetLecteur(id: number) {
@@ -47,15 +47,6 @@ function selectLecteur(id: number) {
   if (next !== null) ws.cmd('Set.select', { id: next })
 }
 
-/* ── Icône par type ─────────────────────────────────────────────────────── */
-function iconForType(type: string) {
-  switch ((type ?? '').toLowerCase()) {
-    case 'spotify':      return 'mdi:spotify'
-    case 'fileplayer':   return 'mdi:file-music'
-    case 'controlinput': return 'mdi:audio-input-rca'
-    default:             return 'i-lucide-music'
-  }
-}
 </script>
 
 <template>
@@ -106,7 +97,7 @@ function iconForType(type: string) {
           :class="{ 'ring-1 ring-primary/40 bg-primary/5': activeLecteurId === l.id }"
         >
           <!-- Icône -->
-          <UAvatar :icon="iconForType(l.device_type ?? l.type)" size="xl" class="shrink-0" />
+          <UAvatar :icon="sourceIcon(l.device_type ?? l.type)" size="xl" class="shrink-0" />
 
           <!-- Infos -->
           <div class="flex-1 min-w-0">

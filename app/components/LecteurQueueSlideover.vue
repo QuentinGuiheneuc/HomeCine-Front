@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useLecteursWs } from '@/composables/useLecteursWs'
 import { useActiveLecteur } from '@/composables/useActiveLecteur'
+import { sourceDe } from '@/utils/sources'
 import type { QueueItem } from '@/types/lecteur'
 
 const toast = useToast()
@@ -43,19 +44,17 @@ function playItem(item: QueueItem) {
 }
 
 /* ── Gestion de la file (WS Lecteur.RemoveFromQueue / MoveInQueue) ────────── */
-/** Seuls ces types gèrent une file modifiable */
-const QUEUE_TYPES = ['fileplayer', 'youtube', 'deezer', 'soundcloud', 'tidal']
-const canManageQueue = computed(() =>
-  QUEUE_TYPES.includes((activeLecteur.value?.type ?? '').toLowerCase())
-)
-const canDownload = computed(() => (activeLecteur.value?.type ?? '').toLowerCase() === 'youtube')
+/** Seules les sources à file HomeCine la laissent modifier (utils/sources) */
+const canManageQueue = computed(() => !!sourceDe(activeLecteur.value?.type).file)
+const canDownload = computed(() => !!sourceDe(activeLecteur.value?.type).telecharger)
 const busy = ref(false)
 
-/** Télécharge l'élément de la file (YouTube) */
+/** Télécharge l'élément de la file (si la source du lecteur le permet) */
 function downloadItem(item: QueueItem) {
   const id = activeLecteur.value?.id
-  if (id == null) return
-  if (!ws.download(id, youtubeVideoId(item))) { toast.add({ title: 'WS non connecté', color: 'error' }); return }
+  const idDe = sourceDe(activeLecteur.value?.type).telecharger
+  if (id == null || !idDe) return
+  if (!ws.download(id, idDe(item))) { toast.add({ title: 'WS non connecté', color: 'error' }); return }
   toast.add({ title: 'Téléchargement lancé', description: item.title, color: 'success', icon: 'i-lucide-download' })
 }
 

@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { useIntersectionObserver } from '@vueuse/core'
 import { coverOf, resolveCoverUrl, type LibraryTrack } from '@/src/api/library'
+import { sourceDe } from '@/utils/sources'
 
 /**
  * Vue liste de pistes générique :
@@ -38,7 +39,7 @@ const emit = defineEmits<{
   (e: 'download-track', track: LibraryTrack): void
 }>()
 
-const isFp = (t: any) => (t?.source ?? '').toLowerCase() === 'fileplayer'
+const isFp = (t: any) => !!sourceDe(t).fichiers
 const hasFileplayer = computed(() => props.tracks.some(isFp))
 // enrichissement (candidats, recherche, écriture, renommage) : droit `bibliotheque` côté serveur (403 sinon)
 const { peut } = useCurrentUser()
@@ -179,7 +180,7 @@ function onDelete() {
           <span class="text-xs tabular-nums text-dimmed shrink-0">{{ toTime(t.durationMs ?? t.duration_ms, '') }}</span>
           <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
             <UButton v-if="isFp(t) && peut('bibliotheque')" size="2xs" variant="ghost" color="neutral" icon="i-lucide-wand-sparkles" title="Enrichir (tags + pochette)" @click="emit('enrich-track', t)" />
-            <UButton v-if="isYoutube(t)" size="2xs" variant="ghost" color="neutral" icon="i-lucide-download" title="Télécharger" @click="emit('download-track', t)" />
+            <UButton v-if="sourceDe(t).telecharger" size="2xs" variant="ghost" color="neutral" icon="i-lucide-download" title="Télécharger" @click="emit('download-track', t)" />
             <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-list-plus"   title="Ajouter à la file"        @click="emit('enqueue-track', t)" />
             <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-folder-plus" title="Ajouter à une collection" @click="emit('add-to-playlist', t)" />
             <UButton v-if="props.editable" size="2xs" variant="ghost" color="error" icon="i-lucide-trash-2" title="Retirer du genre" @click="emit('remove-track', t)" />

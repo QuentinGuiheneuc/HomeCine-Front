@@ -2,6 +2,7 @@
 import { useDebounceFn } from '@vueuse/core'
 import { useLecteursWs } from '@/composables/useLecteursWs'
 import { useActiveLecteur } from '@/composables/useActiveLecteur'
+import { sourceDe } from '@/utils/sources'
 
 const { isLecteurSlideoverOpen, isQueueSlideoverOpen } = useDashboard()
 
@@ -90,12 +91,13 @@ function toggleLike() {
   if (activeLecteur.value) ws.toggleLike(activeLecteur.value.id)
 }
 
-/* ── Téléchargement de la piste courante (YouTube) ───────────────────────── */
+/* ── Téléchargement de la piste courante (si sa source le permet) ───────────────────────── */
 const toast = useToast()
-const canDownload = computed(() => !!track.value && isYoutube(track.value))
+const canDownload = computed(() => !!track.value && !!sourceDe(track.value).telecharger)
 function downloadCurrent() {
-  if (!activeLecteur.value || !track.value) return
-  ws.download(activeLecteur.value.id, youtubeVideoId(track.value))
+  const idDe = sourceDe(track.value).telecharger
+  if (!activeLecteur.value || !track.value || !idDe) return
+  ws.download(activeLecteur.value.id, idDe(track.value))
   toast.add({ title: 'Téléchargement lancé', description: track.value.title, color: 'success', icon: 'i-lucide-download' })
 }
 
@@ -188,12 +190,10 @@ function onSeek(ms: number) {
 
 /** Couvre les types de lecteur ET les types de device Spotify (AVR, TV, SPEAKER…) */
 function iconForType(type: string) {
+  // types de lecteur : leur source
+  const s = sourceDe(type)
+  if (s.id) return s.icone
   switch ((type ?? '').toUpperCase()) {
-    // ── Lecteurs ──
-    case 'SPOTIFY':       return 'mdi:spotify'
-    case 'FILEPLAYER':    return 'mdi:file-music'
-    case 'CONTROLINPUT':  return 'mdi:audio-input-rca'
-
     // ── Devices physiques (Spotify / future use) ──
     case 'AVR':           return 'material-symbols:audio-video-receiver-outline'
     case 'TV':            return 'material-symbols:tv-outline'

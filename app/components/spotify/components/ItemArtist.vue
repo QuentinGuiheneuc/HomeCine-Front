@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { sourceDe } from '@/utils/sources'
 
 /* ---------- Types ---------- */
 type Image  = { url: string; width?: number | null; height?: number | null }
@@ -272,7 +273,7 @@ function playArtist() {
               :title="src(t).like ? 'Retirer des aimés' : 'Aimer'"
               @click.stop="emit('save-track', src(t))"
             />
-            <UButton v-if="isYoutube(src(t))" icon="i-lucide-download" size="xs" variant="ghost" color="neutral" title="Télécharger" class="opacity-0 group-hover:opacity-100" @click.stop="emit('download-track', src(t))" />
+            <UButton v-if="sourceDe(src(t)).telecharger" icon="i-lucide-download" size="xs" variant="ghost" color="neutral" title="Télécharger" class="opacity-0 group-hover:opacity-100" @click.stop="emit('download-track', src(t))" />
             <UButton icon="i-lucide-list-plus"   size="xs" variant="ghost" color="neutral" title="Ajouter à la file"      class="opacity-0 group-hover:opacity-100 hidden sm:inline-flex" @click.stop="emit('enqueue-track', src(t))" />
             <UButton icon="i-lucide-folder-plus" size="xs" variant="ghost" color="neutral" title="Ajouter à une collection" class="opacity-0 group-hover:opacity-100" @click.stop="emit('add-to-playlist', src(t))" />
             <span class="text-xs tabular-nums text-dimmed w-10 text-right">{{ toTime(t.duration_ms) }}</span>

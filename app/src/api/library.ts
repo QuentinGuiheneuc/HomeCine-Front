@@ -1,5 +1,6 @@
 import http, { unwrap, getOnce } from '../lib/https'
 import appConfig from '../config'
+import { sourceDe } from '../../utils/sources'
 
 /**
  * Résout une URL de cover :
@@ -155,10 +156,9 @@ export function unpage<T>(res: any): Page<T> {
 }
 /** Juste le tableau d'items (listes non paginées côté UI). */
 export const listItems = <T>(res: any): T[] => unpage<T>(res).items
-/* Taille de page maximale par source. Les sources distantes (Spotify…) ont des
-   quotas stricts : une page côté front = N appels côté serveur. Une source
-   absente de la table prend PAGE_SIZE_MAX_DEFAULT. */
-const PAGE_SIZE_MAX: Record<string, number> = { fileplayer: 200 }
+/* Taille de page maximale par source (`pageMax`, utils/sources). Les sources distantes
+   (Spotify…) ont des quotas stricts : une page côté front = N appels côté serveur.
+   Une source sans `pageMax` prend PAGE_SIZE_MAX_DEFAULT. */
 const PAGE_SIZE_MAX_DEFAULT = 10
 
 /**
@@ -168,7 +168,7 @@ const PAGE_SIZE_MAX_DEFAULT = 10
  */
 export const pageParams = (p: PageParams = {}, sources?: LibrarySource | LibrarySource[]) => {
   const list = sources == null ? [] : [sources].flat()
-  const max = list.length ? Math.min(...list.map(s => PAGE_SIZE_MAX[s] ?? PAGE_SIZE_MAX_DEFAULT)) : PAGE_SIZE_MAX_DEFAULT
+  const max = list.length ? Math.min(...list.map(s => sourceDe(s).pageMax ?? PAGE_SIZE_MAX_DEFAULT)) : PAGE_SIZE_MAX_DEFAULT
   return {
     page: p.page,
     pageSize: p.pageSize != null ? Math.min(p.pageSize, max) : undefined,
@@ -198,7 +198,7 @@ async function getAllPages<T>(url: string, params: Record<string, any> = {}): Pr
   // pageSize n'est imposé que pour fileplayer (source locale) : de grandes pages
   // y évitent des dizaines d'allers-retours. Aucune autre source ne le déclenche.
   const srcs = String(params.sources ?? '').split(',').map(v => v.trim()).filter(Boolean)
-  const localOnly = srcs.includes('fileplayer')
+  const localOnly = srcs.some(s => sourceDe(s).fichiers)
 
   const key = `${url}?${JSON.stringify(params)}`
   const ttl = localOnly ? PAGES_TTL_LOCAL : PAGES_TTL_REMOTE

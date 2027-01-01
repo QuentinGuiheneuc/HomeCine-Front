@@ -13,6 +13,7 @@ import { withSavedPlaylists } from '@/src/api/saved'
 import HScroll from '@/components/spotify/components/HScroll.vue'
 
 import { useLibrarySources } from '@/composables/useLibrarySources'
+import { sourceDe } from '@/utils/sources'
 
 const toast = useToast()
 
@@ -297,7 +298,7 @@ const importSourceItems = computed(() =>
 function openImport() {
   importUrl.value = ''
   importName.value = ''
-  importSource.value = (providers.value.find(p => p.id === 'youtube')?.id ?? providers.value[0]?.id ?? 'youtube') as LibrarySource
+  importSource.value = (providers.value.find(p => sourceDe(p.id).importable)?.id ?? providers.value[0]?.id ?? 'youtube') as LibrarySource
   importOpen.value = true
 }
 async function doAdd() {
@@ -397,7 +398,7 @@ onMounted(async () => {
                 :aria-label="`Lire ${t.title}`"
                 @click="emit('play-track', t)"
               />
-              <UButton v-if="isYoutube(t)" icon="i-lucide-download" size="xs" color="neutral" variant="soft" square class="shrink-0" title="Télécharger" @click="emit('download-track', t)" />
+              <UButton v-if="sourceDe(t).telecharger" icon="i-lucide-download" size="xs" color="neutral" variant="soft" square class="shrink-0" title="Télécharger" @click="emit('download-track', t)" />
               <UButton :icon="t.like ? 'mdi:heart' : 'mdi:heart-outline'" size="xs" :color="t.like ? 'primary' : 'neutral'" variant="soft" square class="shrink-0" :title="t.like ? 'Retirer des aimés' : 'Aimer'" @click="emit('save-track', t)" />
               <UButton icon="i-lucide-list-plus" size="xs" color="neutral" variant="soft" square class="shrink-0" title="Ajouter à la file" @click="emit('enqueue-track', t)" />
               <UButton icon="i-lucide-folder-plus" size="xs" color="neutral" variant="soft" square class="shrink-0" title="Ajouter à une playlist" @click="emit('add-to-playlist', t)" />
@@ -588,7 +589,7 @@ onMounted(async () => {
         </template>
 
         <!-- Dossiers (categories) + Tous les titres -->
-        <section v-if="folders.length || activeSources.includes('fileplayer')" class="mb-3">
+        <section v-if="folders.length || activeSources.some(s => sourceDe(s).fichiers)" class="mb-3">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-xl font-bold">Dossiers</h2>
             <UButton
@@ -647,7 +648,7 @@ onMounted(async () => {
           </component>
         </section>
 
-        <div v-if="!filteredPlaylists.length && !filteredAlbums.length && !filteredArtists.length && !folders.length && !genreChips.length && !activeSources.includes('fileplayer')" class="text-center py-16 text-dimmed">
+        <div v-if="!filteredPlaylists.length && !filteredAlbums.length && !filteredArtists.length && !folders.length && !genreChips.length && !activeSources.some(s => sourceDe(s).fichiers)" class="text-center py-16 text-dimmed">
           <UIcon name="i-lucide-music" class="size-12 mx-auto mb-3 opacity-40" />
           <p>Bibliothèque vide — lancez une réindexation.</p>
         </div>

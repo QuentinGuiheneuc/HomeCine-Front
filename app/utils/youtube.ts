@@ -1,13 +1,7 @@
 /**
- * Helpers YouTube — extraction du videoId et détection de source.
+ * Helpers YouTube — extraction du videoId (ce que sait la source : utils/sources/youtube.ts).
  * Tolère une piste brute (LibraryTrack) ou mappée (avec `__src`).
  */
-
-/** Source de la piste est-elle YouTube ? */
-export function isYoutube(t: any): boolean {
-  const s = t?.__src ?? t
-  return String(s?.source ?? t?.source ?? '').toLowerCase() === 'youtube'
-}
 
 /**
  * Extrait l'identifiant vidéo YouTube depuis sourceId/uri/id.

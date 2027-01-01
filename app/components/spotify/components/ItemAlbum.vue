@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sourceDe } from '@/utils/sources'
 /* ---------- Types ---------- */
 type Image  = { url: string; width?: number | null; height?: number | null }
 type Artist = { id: string; name: string }
@@ -168,7 +169,7 @@ useIntersectionObserver(sentinel, ([entry]) => {
         </div>
 
         <div class="flex items-center justify-end gap-1">
-          <UButton v-if="isYoutube(t)" icon="i-lucide-download" size="2xs" variant="ghost" color="neutral" title="Télécharger" class="opacity-0 group-hover:opacity-100" @click.stop="$emit('download-track', t)" />
+          <UButton v-if="sourceDe(t).telecharger" icon="i-lucide-download" size="2xs" variant="ghost" color="neutral" title="Télécharger" class="opacity-0 group-hover:opacity-100" @click.stop="$emit('download-track', t)" />
           <span class="text-xs tabular-nums text-dimmed text-right">{{ toTime(t.duration_ms) }}</span>
         </div>
       </div>

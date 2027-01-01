@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sourceDe } from '@/utils/sources'
 import { ref, watch } from 'vue'
 import { useIntersectionObserver } from '@vueuse/core'
 import {
@@ -116,7 +117,7 @@ async function unfollow(a: LibraryArtist, i: number) {
               <p class="truncate text-xs text-dimmed">{{ t.artists?.join(', ') || '—' }}</p>
             </div>
             <span class="text-xs tabular-nums text-dimmed shrink-0">{{ toTime(t.durationMs ?? t.duration_ms, '') }}</span>
-            <UButton v-if="isYoutube(t)" size="2xs" variant="ghost" color="neutral" icon="i-lucide-download" title="Télécharger" class="opacity-0 group-hover:opacity-100 transition-opacity shrink-0" @click="emit('download-track', t)" />
+            <UButton v-if="sourceDe(t).telecharger" size="2xs" variant="ghost" color="neutral" icon="i-lucide-download" title="Télécharger" class="opacity-0 group-hover:opacity-100 transition-opacity shrink-0" @click="emit('download-track', t)" />
             <UButton
               size="2xs"
               variant="ghost"

@@ -34,6 +34,7 @@ import {
   addGenreTrack, removeGenreTrack, type Genre
 } from '@/src/api/genres'
 import { useLibrarySources } from '@/composables/useLibrarySources'
+import { sourceDe } from '@/utils/sources'
 
 useHead({ title: 'Musique' })
 
@@ -610,7 +611,7 @@ async function onEnrichTrack(t: LibraryTrack) {
 }
 
 function onEnrichAll() {
-  const fp = trackListTracks.value.filter(t => (t.source ?? '').toLowerCase() === 'fileplayer')
+  const fp = trackListTracks.value.filter(t => sourceDe(t).fichiers)
   if (!fp.length) { toast.add({ title: 'Aucune piste FilePlayer', color: 'warning' }); return }
   enrichTrackRef.value = null
   enrichPreview.value = null
@@ -751,12 +752,13 @@ async function doEnqueueTrack(t: LibraryTrack) {
 
 /* ─── ⤓ Télécharger une piste YouTube (Lecteur.Download) ───────────────────── */
 function onDownloadTrack(t: any) {
-  const videoId = youtubeVideoId(t)
-  if (!videoId) { toast.add({ title: 'Identifiant vidéo introuvable', color: 'error' }); return }
-  // Cible un lecteur YouTube : provider.lecteurId, sinon un lecteur live de type youtube
-  const id = lecteurIdsFor('youtube')[0]
-    ?? lecteursWs.lecteurs.value.find(l => (l.type ?? '').toLowerCase() === 'youtube')?.id
-  if (id == null) { toast.add({ title: 'Aucun lecteur YouTube', color: 'warning' }); return }
+  const s = sourceDe(t)
+  const videoId = s.telecharger?.(t)
+  if (!videoId) { toast.add({ title: 'Identifiant introuvable', color: 'error' }); return }
+  // Cible un lecteur de la source : provider.lecteurId, sinon un lecteur live de ce type
+  const id = lecteurIdsFor(s.id)[0]
+    ?? lecteursWs.lecteurs.value.find(l => (l.type ?? '').toLowerCase() === s.id)?.id
+  if (id == null) { toast.add({ title: 'Aucun lecteur pour cette source', color: 'warning' }); return }
   lecteursWs.download(id, videoId)
   toast.add({ title: 'Téléchargement lancé', description: t.title ?? t.name, color: 'success', icon: 'i-lucide-download' })
 }
@@ -1105,8 +1107,7 @@ onMounted(loadLecteurs)
                   :loading-more="detailTracksMore"
                   :current-key="nowPlayingKey"
                   :liked="!!currentPlaylist?.like"
-                  :importable="currentPlaylist?.source === 'youtube'"
-                  :source="currentCtx?.source"
+                  :importable="!!sourceDe(currentPlaylist?.source).importable"
                   :importing="importingPlaylist"
                   @toggle-save="currentPlaylist && onSavePlaylist(currentPlaylist)"
                   @import="onImportPlaylist"
