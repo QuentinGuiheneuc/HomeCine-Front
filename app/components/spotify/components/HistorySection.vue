@@ -110,7 +110,7 @@ const dateLabel = (x: HistoryItem) =>
       </div>
     </div>
     <p class="text-xs text-dimmed mb-3">
-      YouTube, SoundCloud, Deezer et Tidal (pas Spotify ni les fichiers).
+      Toutes les sources, sauf l'entrée audio et les podcasts Spotify.
       Un titre souvent passé n'est plus proposé par l'aléatoire intelligent : l'oublier lui redonne sa chance.
     </p>
 
