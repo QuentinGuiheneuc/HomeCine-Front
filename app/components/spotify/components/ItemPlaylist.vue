@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import http from '@/src/lib/https'
 
 /* ---------- Types ---------- */
 type Image = { url: string; width?: number | null; height?: number | null }
@@ -81,9 +80,6 @@ useIntersectionObserver(sentinel, ([entry]) => {
 
 /* ---------- Computed ---------- */
 const isLiked = computed(() => props.item?.id === 'liked')
-// seuls les likés Spotify passent par la collection Spotify ; les autres (Deezer, SoundCloud,
-// YouTube, fichiers) se lisent comme une playlist : /library/play { type: 'playlist', id: 'liked' }
-const isSpotifyLiked = computed(() => isLiked.value && (props.source ?? 'spotify') === 'spotify')
 const isRestricted = computed(() => !!props.item?.tracks?._restricted)
 
 const rows = computed<Track[]>(() =>
@@ -100,44 +96,17 @@ const cover = computed(() =>
 const stripHtml = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').trim()
 
 /* ---------- Lecture ---------- */
-/** Tente le contexte "collection", sinon fallback URIs */
-async function playLikedContext(offset = 0) {
-  const uid = props.userId
-  const uris = rows.value.map(t => t.uri)
-  const i = Math.max(0, Math.min(offset, Math.max(0, uris.length - 1)))
-
-  try {
-    if (!uid) throw new Error('userId manquant pour le contexte collection')
-    await http.put('/spotify/devices/play', {
-      context_uri: `spotify:user:${uid}:collection`,
-      offset: { position: i }
-    })
-  } catch (e) {
-    // Fallback robuste : on aligne la file d’attente sur l’index
-    const ordered = uris.length ? [...uris.slice(i), ...uris.slice(0, i)] : []
-    if (ordered.length) {
-      await http.put('/spotify/devices/play', { uris: ordered })
-    }
-  }
-}
-
+// tout passe par /library/play, qui vise l’appareil du lecteur choisi ;
+// PUT /spotify/devices/play (sans appareil, avec une liste d’uris) répondait 404
 function onHeaderPlay() {
-  if (isSpotifyLiked.value) {
-    // Titres likés -> collection
-    return playLikedContext(0)
-  }
-  // Playlist classique -> enfile toute la playlist (délégué au parent)
+  // Titres likés Spotify compris : le serveur en fait la collection du compte
   emit('enqueue-all')
 }
 
 function onRowPlay(idx: number) {
   // piste d'une librairie coupée à ce compte : grisée, ne se lance pas (le serveur la refuserait)
   if (src(rows.value[idx]).playable === false) return
-  if (isSpotifyLiked.value) {
-    // Titres likés -> collection
-    return playLikedContext(idx)
-  }
-  // Playlist classique -> parent
+  // un seul titre, par son uri
   emit('play-in-context', { contextUri: props.item?.uri, offset: idx })
 }
 </script>
