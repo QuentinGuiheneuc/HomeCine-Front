@@ -4,6 +4,7 @@ import {
   getSnapServers, saveSnapServer, setSnapServerEnabled,
   applySnapServer, deleteSnapServer, serverFifoIds,
   syncSnap, syncResume, startSnapService, stopSnapService, getSnapServiceStatus,
+  addSnapStream, removeSnapStream,
   type SnapServer, type SnapServerConfig
 } from '@/src/api/snap'
 import { getFifos, type Fifo } from '@/src/api/fifo'
@@ -13,7 +14,7 @@ useHead({ title: 'Serveurs Snap' })
 // droit `systeme` côté serveur, lecture des serveurs comprise
 definePageMeta({ middleware: 'admin', droit: 'systeme' })
 
-const { peut } = useCurrentUser()
+const { peut, isAdmin } = useCurrentUser()
 const toast    = useToast()
 const pending  = ref(false)
 const servers  = ref<SnapServer[]>([])
@@ -130,6 +131,87 @@ async function onDelete(s: SnapServer) {
   try { await deleteSnapServer(s.ip); await load(); toast.add({ title: 'Serveur supprimé', color: 'success' }) }
   catch { toast.add({ title: 'Suppression impossible', color: 'error' }) }
   finally { busy.value = null }
+}
+
+/* ── Flux ajoutés au serveur local (POST / DELETE /snap/Stream) ──────────────
+ *
+ * Compte admin seulement (le droit `systeme` ne suffit pas). Snapcast redémarre
+ * à chaque ajout ou retrait : le son se coupe quelques secondes dans toutes les
+ * salles, d'où l'avertissement. Un `pipe` ajouté devient un FIFO (liste FIFO) ;
+ * `tcp` et `meta` arrivent dans `s.flux`. Erreurs : { message } en français.
+ */
+const COUPURE = 'Snapcast redémarre : le son se coupe quelques secondes dans toutes les salles.'
+const FLUX_TYPES = [
+  { label: 'Réseau (tcp) : son PCM envoyé par un appareil', value: 'tcp' },
+  { label: 'Tube (pipe) : devient un FIFO du serveur', value: 'pipe' },
+  { label: 'Meta : le premier flux de la liste qui joue', value: 'meta' }
+]
+// le Snapcast que /snap/Stream modifie : le premier local (même ordre que le serveur) ; aucun local → 404, pas de section
+const ipFlux = computed(() => servers.value.find(s => s.isLocal)?.ip)
+const nomFlux = (uri: string) => new URLSearchParams(uri.split('?')[1] ?? '').get('name') || uri
+// Le serveur refuse tout %XX sauf %20 : espaces en %20, accents tels quels, et ces signes refusés avant l'appel.
+const INTERDITS = /[/&?#@%"']/
+const enUri = (nom: string) => nom.trim().replace(/ /g, '%20')
+function erreurFlux(e: unknown) {
+  const d = (e as { response?: { data?: { message?: string, error?: string } } })?.response?.data
+  return d?.message || d?.error
+}
+
+const fluxVide = () => ({ type: 'tcp', name: '', path: '', addr: '0.0.0.0', port: 4953 as Champ, client: false, sources: '', sampleformat: '' })
+const fluxOpen = ref(false)
+const fluxSaving = ref(false)
+const fluxDraft = ref(fluxVide())
+
+// Un espace s'écrit %20 (pas « + ») : encodeURIComponent, pas URLSearchParams.
+const fluxUri = computed(() => {
+  const f = fluxDraft.value
+  const q = [`name=${enUri(f.name)}`]
+  if (f.sampleformat.trim()) q.push(`sampleformat=${f.sampleformat.trim()}`)
+  if (f.type === 'tcp' && f.client) q.push('mode=client')
+  const base = f.type === 'pipe'
+    ? `pipe:///${f.path.trim().replace(/^\/+/, '')}`
+    : f.type === 'tcp'
+      ? `tcp://${f.addr.trim()}:${f.port}`
+      : `meta:///${f.sources.split('/').map(enUri).filter(Boolean).join('/')}`
+  return `${base}?${q.join('&')}`
+})
+const fluxIncomplet = computed(() => {
+  const f = fluxDraft.value
+  return !f.name.trim() || INTERDITS.test(f.name)
+    || (f.type === 'pipe' && !f.path.trim())
+    || (f.type === 'tcp' && (!f.addr.trim() || !f.port))
+    || (f.type === 'meta' && (!f.sources.trim() || f.sources.split('/').some(x => INTERDITS.test(x))))
+})
+
+function openFlux() {
+  fluxDraft.value = fluxVide()
+  fluxOpen.value = true
+}
+
+// 2 à 6 s de réponse : le serveur attend de voir si Snapcast tient avec la source.
+async function onAddFlux() {
+  fluxSaving.value = true
+  try {
+    const res = await addSnapStream(fluxUri.value)
+    fluxOpen.value = false
+    await load()
+    toast.add({ title: `Flux « ${res?.name ?? fluxDraft.value.name.trim()} » ajouté`, color: 'success', icon: 'i-lucide-check' })
+  } catch (e) {
+    toast.add({ title: 'Ajout impossible', description: erreurFlux(e), color: 'error' })
+  } finally { fluxSaving.value = false }
+}
+
+async function onRemoveFlux(uri: string) {
+  const nom = nomFlux(uri)
+  if (!confirm(`Retirer le flux « ${nom} » ? ${COUPURE}`)) return
+  busy.value = `flux:${uri}`
+  try {
+    await removeSnapStream(nom)
+    await load()
+    toast.add({ title: `Flux « ${nom} » retiré`, color: 'success' })
+  } catch (e) {
+    toast.add({ title: 'Retrait impossible', description: erreurFlux(e), color: 'error' })
+  } finally { busy.value = null }
 }
 
 /* ── Éditeur : identité + conf complète + FIFO ──────────────────────────────
@@ -427,6 +509,42 @@ onMounted(load)
             Modifier
           </UButton>
         </div>
+
+        <!-- Flux tcp / meta ajoutés (admin seulement) -->
+        <div v-if="isAdmin && s.ip === ipFlux" class="flex items-center gap-2 flex-wrap border-t border-default pt-3">
+          <span class="text-xs text-dimmed">Flux ajoutés</span>
+          <UBadge
+            v-for="uri in s.flux ?? []"
+            :key="uri"
+            color="neutral"
+            variant="subtle"
+            size="xs"
+            :title="uri"
+          >
+            {{ nomFlux(uri) }}
+            <UButton
+              icon="i-lucide-x"
+              size="xs"
+              variant="link"
+              color="neutral"
+              class="p-0"
+              :loading="busy === `flux:${uri}`"
+              :aria-label="`Retirer le flux ${nomFlux(uri)}`"
+              @click="onRemoveFlux(uri)"
+            />
+          </UBadge>
+          <span v-if="!s.flux?.length" class="text-xs text-dimmed italic">aucun</span>
+          <UButton
+            icon="i-lucide-plus"
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            class="ms-auto"
+            @click="openFlux"
+          >
+            Ajouter un flux
+          </UButton>
+        </div>
       </UPageCard>
     </div>
 
@@ -582,6 +700,74 @@ onMounted(load)
                 @click="saveServer"
               />
             </div>
+          </div>
+        </div>
+      </template>
+    </UModal>
+
+    <!-- Modal : ajout d'un flux Snapcast -->
+    <UModal v-model:open="fluxOpen" title="Ajouter un flux Snapcast">
+      <template #content>
+        <div class="p-5 space-y-4">
+          <UFormField label="Type">
+            <USelect v-model="fluxDraft.type" :items="FLUX_TYPES" class="w-full" />
+          </UFormField>
+          <UFormField label="Nom" description="Unique, sans / & ? # @ % &quot; '">
+            <UInput v-model="fluxDraft.name" placeholder="Radio PC" class="w-full" />
+          </UFormField>
+
+          <UFormField v-if="fluxDraft.type === 'pipe'" label="Chemin du tube" description="Visible ensuite dans les FIFO, utilisable par un lecteur.">
+            <UInput v-model="fluxDraft.path" placeholder="/tmp/cave" class="w-full font-mono" />
+          </UFormField>
+          <template v-else-if="fluxDraft.type === 'tcp'">
+            <USwitch v-model="fluxDraft.client" label="Aller chercher le son sur l'appareil (mode client)" />
+            <div class="grid gap-3 sm:grid-cols-2">
+              <UFormField
+                label="Adresse IPv4"
+                :description="fluxDraft.client ? 'Celle de l\'appareil qui envoie le son.' : 'Tout appareil du réseau peut envoyer du son sur ce port.'"
+              >
+                <UInput v-model="fluxDraft.addr" placeholder="0.0.0.0" class="w-full font-mono" />
+              </UFormField>
+              <UFormField label="Port">
+                <UInput
+                  v-model.number="fluxDraft.port"
+                  type="number"
+                  placeholder="4953"
+                  class="w-full"
+                />
+              </UFormField>
+            </div>
+          </template>
+          <UFormField v-else label="Flux suivis" description="Dans l'ordre, séparés par « / » : le premier qui joue est pris.">
+            <UInput v-model="fluxDraft.sources" placeholder="Radio/Salon" class="w-full font-mono" />
+          </UFormField>
+
+          <UFormField label="Format" description="Optionnel : fréquence:bits:canaux, bits 16, 24 ou 32.">
+            <UInput v-model="fluxDraft.sampleformat" placeholder="48000:16:2" class="w-full font-mono" />
+          </UFormField>
+
+          <p class="text-xs font-mono text-dimmed break-all">
+            {{ fluxUri }}
+          </p>
+          <p class="text-xs text-warning">
+            {{ COUPURE }}
+          </p>
+
+          <div class="flex justify-end gap-2 border-t border-default pt-3">
+            <UButton
+              label="Annuler"
+              color="neutral"
+              variant="soft"
+              @click="fluxOpen = false"
+            />
+            <UButton
+              label="Ajouter"
+              icon="i-lucide-plus"
+              color="primary"
+              :loading="fluxSaving"
+              :disabled="fluxIncomplet"
+              @click="onAddFlux"
+            />
           </div>
         </div>
       </template>

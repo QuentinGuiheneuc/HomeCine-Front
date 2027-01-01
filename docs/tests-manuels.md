@@ -72,6 +72,14 @@ Pour chacune :
 - [ ] **FIFO en 16 bits** : les VU-mètres et les vues suivent la musique, comme avant.
 - [ ] **FIFO passés en 24 bits** (puis 32) : mêmes niveaux qu'en 16 pour le même morceau, pas de barres pleines ni de bruit.
 
+## Flux Snapcast (Serveurs Snap, compte admin, serveur à jour)
+
+- [ ] **Sans compte admin** (ex. droit « système » seul) : pas de ligne « Flux ajoutés ».
+- [ ] **Ajouter un flux tcp** : le bouton attend 2 à 6 s, puis le flux apparaît dans « Flux ajoutés ». Le son se coupe quelques secondes partout.
+- [ ] **Ajouter un tube** : il apparaît dans les FIFO du serveur.
+- [ ] **Nom déjà pris ou source refusée** : le message du serveur s'affiche tel quel.
+- [ ] **Retirer un flux** (croix) : confirmation qui prévient de la coupure, puis il disparaît.
+
 ## Icônes
 
 - [ ] **Barre latérale Musique** : chaque bouton de source a sa bonne icône.

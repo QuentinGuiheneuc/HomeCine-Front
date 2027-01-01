@@ -89,6 +89,8 @@ export interface SnapServer {
   config?:   SnapServerConfig
   /** null = liste jamais définie : le serveur local publie alors tous les FIFO activés. */
   fifos?:    Array<number | { id: number; [k: string]: any }> | null
+  /** Adresses tcp et meta ajoutées par POST /snap/Stream (un `pipe` ajouté va dans `fifos`). Lecture seule. */
+  flux?: string[]
   [k: string]: any
 }
 
@@ -168,7 +170,7 @@ export async function saveSnapConf() {
 }
 
 export async function addSnapStream(uri: string) {
-  return unwrap<{ status: string; uri: string }>(await http.post('/snap/Stream', { uri }))
+  return unwrap<{ status: string, uri: string, name: string }>(await http.post('/snap/Stream', { uri }))
 }
 
 export async function removeSnapStream(name: string) {
