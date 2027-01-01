@@ -41,15 +41,16 @@ interface SnapStatus {
   result?: { server?: { groups?: SnapGroup[] } }
 }
 
-/** Un décodeur transforme une trame du flux en PCM 16 bits entrelacé. */
+/** Un décodeur transforme une trame du flux en PCM entrelacé (`bits` par échantillon). */
 export interface SnapDecoder {
   decode(chunk: Uint8Array): Uint8Array | null
   channels: number
+  bits: number
 }
 
-/** `pcm` : les WireChunk SONT déjà du PCM 16 bits, rien à faire. */
+/** `pcm` : les WireChunk SONT déjà du PCM (16, 24 ou 32 bits), rien à faire. */
 function pcmDecoder(format: SnapFormat): SnapDecoder {
-  return { decode: chunk => chunk, channels: format.channels }
+  return { decode: chunk => chunk, channels: format.channels, bits: format.bitsPerSample }
 }
 
 /** RMS par canal (dBFS) depuis un AudioBuffer décodé. Plancher à -60 dB. */
@@ -253,9 +254,9 @@ export function useSnapStream(opts: UseSnapStreamOptions) {
 
         if (decoder) {
           const pcm = decoder.decode(chunk)
-          if (pcm) publish(rmsPerChannel(pcm, decoder.channels))
+          if (pcm) publish(rmsPerChannel(pcm, decoder.channels, decoder.bits))
           if (pcm && onSamples) {
-            const ch = pcmToFloat(pcm, decoder.channels)
+            const ch = pcmToFloat(pcm, decoder.channels, decoder.bits)
             const rate = format.value?.sampleRate ?? 48000
             atPlayback(() => onSamples(ch, rate))
           }

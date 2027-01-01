@@ -67,6 +67,11 @@ Pour chacune :
 - [ ] **Plus rien ne joue et le lecteur affiché s'éteint** : la barre passe sur celui en pause.
 - [ ] **Un lecteur choisi** (panneau Lecteurs) : il reste affiché, même à l'arrêt.
 
+## Écoute du flux Snap (/eq/view et VU-mètres de /eq)
+
+- [ ] **FIFO en 16 bits** : les VU-mètres et les vues suivent la musique, comme avant.
+- [ ] **FIFO passés en 24 bits** (puis 32) : mêmes niveaux qu'en 16 pour le même morceau, pas de barres pleines ni de bruit.
+
 ## Icônes
 
 - [ ] **Barre latérale Musique** : chaque bouton de source a sa bonne icône.

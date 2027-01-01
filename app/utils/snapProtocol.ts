@@ -166,34 +166,46 @@ export function parseWireChunk(payload: DataView): Uint8Array {
   return new Uint8Array(payload.buffer, payload.byteOffset + 12, size)
 }
 
-/** PCM 16 bits entrelacé → un Float32Array (-1..1) par canal. */
-export function pcmToFloat(pcm: Uint8Array, channels: number): Float32Array[] {
-  const samples = new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 2))
+/**
+ * Échantillons PCM entrelacés et leur pleine échelle. 16 bits : 2 octets ;
+ * 24 et 32 bits : 4 octets signés (Snapcast cadre le 24 bits sur 4 octets,
+ * quoi qu'annonce le blockAlign de l'en-tête WAV). Autre profondeur : lu en 16.
+ */
+function pcmSamples(pcm: Uint8Array, bits: number): [Int16Array | Int32Array, number] {
+  if (bits !== 24 && bits !== 32) return [new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 2)), 32768]
+  // Int32Array veut un décalage multiple de 4 (la trame commence à l'octet 38) : copie du bloc
+  const p = pcm.byteOffset % 4 ? pcm.slice() : pcm
+  return [new Int32Array(p.buffer, p.byteOffset, Math.floor(p.byteLength / 4)), 2 ** (bits - 1)]
+}
+
+/** PCM entrelacé (16, 24 ou 32 bits) → un Float32Array (-1..1) par canal. */
+export function pcmToFloat(pcm: Uint8Array, channels: number, bits = 16): Float32Array[] {
+  const [samples, full] = pcmSamples(pcm, bits)
   const frames = channels > 0 ? Math.floor(samples.length / channels) : 0
   const out = Array.from({ length: Math.max(0, channels) }, () => new Float32Array(frames))
   for (let f = 0; f < frames; f++) {
-    for (let c = 0; c < channels; c++) out[c]![f] = samples[f * channels + c]! / 32768
+    for (let c = 0; c < channels; c++) out[c]![f] = samples[f * channels + c]! / full
   }
   return out
 }
 
 /**
- * RMS par canal, en dBFS, sur du PCM 16 bits entrelacé.
+ * RMS par canal, en dBFS, sur du PCM entrelacé (16, 24 ou 32 bits).
  *
  * Le RMS (et non le crête) parce qu'un VU-mètre doit suivre l'énergie perçue :
  * une crête isolée ferait sauter la barre sans que le canal soit audible.
  * Plancher à -60 dB pour éviter -Infinity sur un canal silencieux.
  */
-export function rmsPerChannel(pcm: Uint8Array, channels: number): number[] {
+export function rmsPerChannel(pcm: Uint8Array, channels: number, bits = 16): number[] {
   if (channels <= 0) return []
-  const samples = new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 2))
+  const [samples, full] = pcmSamples(pcm, bits)
   const frames = Math.floor(samples.length / channels)
   const sums = new Float64Array(channels)
 
   for (let f = 0; f < frames; f++) {
     const base = f * channels
     for (let c = 0; c < channels; c++) {
-      const v = samples[base + c]! / 32768
+      const v = samples[base + c]! / full
       sums[c]! += v * v
     }
   }
