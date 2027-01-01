@@ -85,3 +85,15 @@ export async function getGeneration(): Promise<Generation> {
 export async function setGeneration(birthYear: number | null) {
   return http.put('/library/tastes/generation', { birthYear })
 }
+
+/* ── Titres connus ou découverte (docs/decouverte.md) : null = les deux, au départ ── */
+
+export type DiscoveryChoice = 'known' | 'new' | null
+
+export async function getDiscovery(): Promise<{ choice: DiscoveryChoice }> {
+  return (await http.get('/library/tastes/discovery')).data
+}
+
+export async function setDiscovery(choice: DiscoveryChoice) {
+  return http.put('/library/tastes/discovery', { choice })
+}

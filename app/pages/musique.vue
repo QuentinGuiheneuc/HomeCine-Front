@@ -11,6 +11,7 @@ import TrackListView from '@/components/spotify/components/TrackListView.vue'
 import HistorySection from '@/components/spotify/components/HistorySection.vue'
 import GenreTastesSection from '@/components/spotify/components/GenreTastesSection.vue'
 import GenerationSection from '@/components/spotify/components/GenerationSection.vue'
+import DiscoverySection from '@/components/spotify/components/DiscoverySection.vue'
 import { useEventListener, until } from '@vueuse/core'
 import {
   getDbPlaylists, createDbPlaylist, addDbPlaylistTrack, playDbPlaylist, importDbPlaylist, type DbPlaylist
@@ -1195,6 +1196,7 @@ onMounted(loadLecteurs)
                 <div v-else-if="viewType === 'history'" class="space-y-8 px-1">
                   <HistorySection @play-track="playTrack" />
                   <GenreTastesSection />
+                  <DiscoverySection />
                   <GenerationSection />
                 </div>
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { LibraryTrack } from '@/src/api/library'
+import { resolveCoverUrl, type LibraryTrack } from '@/src/api/library'
 import { getHistory, forgetHistoryItem, clearHistory, type HistoryItem } from '@/src/api/history'
 import { useLibrarySources } from '@/composables/useLibrarySources'
 
@@ -125,7 +125,7 @@ const dateLabel = (x: HistoryItem) =>
       >
         <img
           v-if="x.coverUrl"
-          :src="x.coverUrl"
+          :src="resolveCoverUrl(x.coverUrl) ?? ''"
           class="h-10 w-10 rounded object-cover shrink-0"
           alt=""
           loading="lazy"
