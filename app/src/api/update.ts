@@ -25,6 +25,8 @@ export interface UpdateRepo {
   branche?: string
   commit?:  string        // "47dabd1 2026-08-27 sujet du commit"
   propre?:  boolean       // false = modifications non commitées sur le serveur
+  /** "serveur" : du code est arrivé après le démarrage du service, il tourne encore l'ancien */
+  redemarrer?: 'serveur'
   erreur?:  string        // remplace branche/commit si le dossier est illisible
   /** absente avant la première vérification, et pour un dépôt désactivé */
   verification?: RepoVerification
@@ -90,6 +92,15 @@ export function verifBadge(v?: RepoVerification, dispo = false) {
 
 export async function getUpdateState(): Promise<UpdateState> {
   return unwrap(await http.get('/update')) ?? {}
+}
+
+/**
+ * Redémarrage, compte admin seulement (docs/redemarrer.md) : `rapide` = HomeCine
+ * seul (POST /admin/restart), `complet` = toute la machine (POST /admin/reboot).
+ * 202 { ok }, puis le serveur ne répond plus ; 409 / 501 { error } : rien n'est arrêté.
+ */
+export async function redemarrerServeur(quoi: 'rapide' | 'complet') {
+  return unwrap<{ ok: boolean }>(await http.post(quoi === 'rapide' ? '/admin/restart' : '/admin/reboot'))
 }
 
 /** Met à jour yt-dlp → { ok, avant, apres, changed, sortie } */

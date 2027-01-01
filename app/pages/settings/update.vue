@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   getUpdateState, updateYtdlp, addRepo, setRepoEnabled, deleteRepo, verifyRepo,
   startInstall, getInstall, toolText, toolOk, formatUptime, verifBadge,
-  pullRepo, getBranches, setBranch, getOutils, verifyOutils, startOutil, getOutilSuivi,
+  pullRepo, getBranches, setBranch, getOutils, verifyOutils, startOutil, getOutilSuivi, redemarrerServeur,
   type UpdateState, type UpdateRepo, type InstallState, type RepoAction, type RepoBranche,
   type Outil, type OutilsEtat, type OutilSuivi
 } from '@/src/api/update'
@@ -11,6 +11,7 @@ import {
   getOta, verifyOta, fetchOta, updateOta, otaEtat, installOta, suiviInstallOta, OTA_ETAPES,
   type OtaDepot, type OtaClient, type OtaEtape, type OtaOption, type OtaInstallSuivi
 } from '@/src/api/ota'
+import type { Serveurs } from '@/src/config'
 
 useHead({ title: 'Paramètres : mise à jour' })
 
@@ -38,6 +39,51 @@ async function load() {
   } catch {
     toast.add({ title: 'État indisponible', color: 'error' })
   } finally { pending.value = false }
+}
+
+/* ── Redémarrage du serveur (compte admin seulement, docs/redemarrer.md) ─────
+ *
+ * Les deux coupent le son dans toutes les salles : la confirmation le dit et
+ * nomme le serveur du menu. Après le 202 le serveur ne répond plus : relire
+ * GET /update toutes les 3 s en ignorant les erreurs (pas de déconnexion) ; il
+ * est revenu quand son uptime est plus court que le temps écoulé depuis le clic.
+ */
+const { isAdmin } = useCurrentUser()
+const serveurs = useState<Serveurs | null>('serveurs')
+const nomServeur = computed(() => serveurs.value?.liste.find(s => s.hote === serveurs.value?.actif)?.nom ?? 'ce serveur')
+const redemarrage = ref<{ quoi: 'rapide' | 'complet', perdu: boolean } | null>(null)
+
+async function onRedemarrer(quoi: 'rapide' | 'complet') {
+  const question = quoi === 'rapide'
+    ? `Redémarrer HomeCine sur « ${nomServeur.value} » ?\nLe son se coupe dans toutes les salles, moins d'une minute. Les lecteurs repartent, pas la musique qui jouait.`
+    : `Redémarrer toute la machine « ${nomServeur.value} » ?\nLe son se coupe dans toutes les salles pendant plusieurs minutes. Les lecteurs repartent, pas la musique qui jouait.`
+  if (!confirm(question)) return
+  busy.value = `redem:${quoi}`
+  const depuis = Date.now()
+  try {
+    await redemarrerServeur(quoi)
+  } catch (e) {
+    const d = (e as { response?: { data?: { error?: string } } })?.response?.data
+    toast.add({ title: 'Redémarrage refusé', description: d?.error, color: 'error' })
+    return
+  } finally { busy.value = null }
+
+  redemarrage.value = { quoi, perdu: false }
+  while (Date.now() - depuis < 5 * 60_000) {
+    await new Promise(r => setTimeout(r, 3000))
+    if (demonte) return
+    try {
+      const st = await getUpdateState()
+      if (st.uptimeS != null && st.uptimeS < (Date.now() - depuis) / 1000) {
+        state.value = st
+        repos.value = st.repos ?? []
+        redemarrage.value = null
+        toast.add({ title: `« ${nomServeur.value} » a redémarré`, color: 'success', icon: 'i-lucide-check' })
+        return
+      }
+    } catch { /* encore arrêté */ }
+  }
+  redemarrage.value = { quoi, perdu: true }
 }
 
 /* ── yt-dlp ─────────────────────────────────────────────────────────────── */
@@ -537,10 +583,35 @@ onUnmounted(() => {
     </div>
 
     <UPageCard variant="subtle" :ui="{ container: 'p-4 gap-y-0' }" class="mb-4">
-      <div class="flex items-center gap-2 text-sm">
+      <div class="flex items-center gap-2 text-sm flex-wrap">
         <UIcon name="i-lucide-timer" class="size-4 text-dimmed" />
         <span class="text-dimmed">Service démarré depuis</span>
         <span class="font-medium">{{ formatUptime(state.uptimeS) }}</span>
+        <span v-if="redemarrage" role="status" :class="redemarrage.perdu ? 'text-error' : 'text-warning'">
+          {{ redemarrage.perdu ? `« ${nomServeur} » n'est pas revenu après 5 minutes.` : 'Redémarrage…' }}
+        </span>
+        <div v-if="isAdmin" class="flex flex-wrap gap-2 ms-auto">
+          <UButton
+            label="Redémarrage rapide"
+            size="xs"
+            color="warning"
+            variant="soft"
+            icon="i-lucide-rotate-ccw"
+            :loading="busy === 'redem:rapide'"
+            :disabled="!!redemarrage && !redemarrage.perdu"
+            @click="onRedemarrer('rapide')"
+          />
+          <UButton
+            label="Redémarrage complet (machine)"
+            size="xs"
+            color="error"
+            variant="outline"
+            icon="i-lucide-power"
+            :loading="busy === 'redem:complet'"
+            :disabled="!!redemarrage && !redemarrage.perdu"
+            @click="onRedemarrer('complet')"
+          />
+        </div>
       </div>
     </UPageCard>
 
@@ -652,6 +723,27 @@ onUnmounted(() => {
               <UBadge v-if="r.propre === false" color="warning" variant="subtle" size="xs" icon="i-lucide-triangle-alert">
                 modifs non commitées
               </UBadge>
+              <template v-if="r.redemarrer">
+                <UBadge
+                  color="warning"
+                  variant="subtle"
+                  size="xs"
+                  icon="i-lucide-rotate-ccw"
+                >
+                  redémarrage nécessaire
+                </UBadge>
+                <UButton
+                  v-if="isAdmin"
+                  label="Redémarrage rapide"
+                  size="xs"
+                  color="warning"
+                  variant="link"
+                  :loading="busy === 'redem:rapide'"
+                  :disabled="!!redemarrage && !redemarrage.perdu"
+                  @click="onRedemarrer('rapide')"
+                />
+                <span v-else class="text-xs text-dimmed">demander à un admin</span>
+              </template>
               <UTooltip v-if="verifBadge(r.verification)" :text="verifBadge(r.verification)!.info">
                 <UBadge
                   :color="verifBadge(r.verification)!.color"

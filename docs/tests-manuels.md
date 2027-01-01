@@ -80,6 +80,14 @@ Pour chacune :
 - [ ] **Nom déjà pris ou source refusée** : le message du serveur s'affiche tel quel.
 - [ ] **Retirer un flux** (croix) : confirmation qui prévient de la coupure, puis il disparaît.
 
+## Redémarrage du serveur (Paramètres → Mise à jour)
+
+- [ ] **Compte admin** : « Redémarrage rapide » et « Redémarrage complet (machine) » à côté de « Service démarré depuis ». Sans compte admin (ex. droit « maj » seul) : pas de boutons.
+- [ ] **Confirmation** : elle nomme le serveur du menu et prévient que le son se coupe dans toutes les salles.
+- [ ] **Redémarrage rapide** : « Redémarrage… », puis « … a redémarré » en moins d'une minute, sans reconnexion.
+- [ ] **Redémarrage complet** : pareil, en quelques minutes. Sans `sudo bash install_service.sh` sur le serveur : le message du serveur s'affiche, rien ne s'arrête.
+- [ ] **Après une mise à jour du dépôt du serveur** : badge « redémarrage nécessaire » sur sa carte, avec « Redémarrage rapide » (ou « demander à un admin »). Il disparaît après le redémarrage.
+
 ## Icônes
 
 - [ ] **Barre latérale Musique** : chaque bouton de source a sa bonne icône.
