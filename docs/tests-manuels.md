@@ -59,6 +59,14 @@ Pour chacune :
 - [ ] **Grosse liste** (Tous les titres, un gros dossier) : elle se charge par grandes pages, sans des dizaines d'allers-retours. il prand les fichier affichier.
 - [X] **File d'attente** : Monter, Descendre et Retirer marchent ; « Réinitialiser » est dans le panneau Lecteurs.
 
+## Lecteur affiché (aucun lecteur choisi)
+
+- [ ] **Un lecteur en pause, un autre qui joue** (ex. fichiers en pause, YouTube en lecture) : la barre du bas et le mini-lecteur montrent celui qui joue ; pause et volume agissent sur lui.
+- [ ] **Deux lecteurs qui jouent** : la barre garde celui qu'elle montrait, et la file d'attente montre le même.
+- [ ] **Pause sur le lecteur affiché**, un autre en pause à côté (ex. YoutubeSalon affiché, filMuti en pause) : la barre ne bouge pas, et ▶ relance le même. Pareil avec Spotify.
+- [ ] **Plus rien ne joue et le lecteur affiché s'éteint** : la barre passe sur celui en pause.
+- [ ] **Un lecteur choisi** (panneau Lecteurs) : il reste affiché, même à l'arrêt.
+
 ## Icônes
 
 - [ ] **Barre latérale Musique** : chaque bouton de source a sa bonne icône.

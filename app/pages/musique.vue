@@ -49,13 +49,12 @@ watchOnce(sidebarOpen, () => {
   mobileSidebarMounted.value = true
 })
 
-/* Piste en cours (lecteur actif ou premier en lecture) → indicateur dans les listes */
+/* Piste en cours (lecteur de la barre : choisi, sinon en lecture) → indicateur dans les listes */
 const lecteursWs = useLecteursWs()
+const lecteurAffiche = useActiveLecteur()
 const nowPlayingKey = computed(() => {
-  const list = lecteursWs.lecteurs.value
-  const sel = activeLecteurId.value != null ? list.find(l => l.id === activeLecteurId.value) : null
-  const l = sel ?? list.find(x => x.playing) ?? null
-  const t: any = l?.track
+  const l = lecteurAffiche.value
+  const t: any = l && (l.id === activeLecteurId.value || l.playing) ? l.track : null
   return t ? String(t.sourceId ?? t.uri ?? t.title ?? '') : ''
 })
 
