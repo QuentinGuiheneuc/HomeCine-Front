@@ -134,10 +134,13 @@ function iconForType(type: string) {
                 class="w-4 h-4 shrink-0"
               />
               <input
-                type="range" min="0" max="100"
+                type="range"
+                min="0"
+                max="100"
                 :value="getVolume(l.id)"
                 :disabled="!l.alive"
                 class="w-full accent-current h-1.5 range-primary-0"
+                :aria-label="`Volume ${l.name}`"
                 @input="setVolume(l.id, ($event.target as HTMLInputElement).valueAsNumber)"
                 @wheel.prevent="l.alive && onWheelVolume(l.id, $event)"
               />

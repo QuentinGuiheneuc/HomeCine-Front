@@ -117,7 +117,15 @@ async function unfollow(a: LibraryArtist, i: number) {
             </div>
             <span class="text-xs tabular-nums text-dimmed shrink-0">{{ toTime(t.durationMs ?? t.duration_ms, '') }}</span>
             <UButton v-if="isYoutube(t)" size="2xs" variant="ghost" color="neutral" icon="i-lucide-download" title="Télécharger" class="opacity-0 group-hover:opacity-100 transition-opacity shrink-0" @click="emit('download-track', t)" />
-            <UButton size="2xs" variant="ghost" color="error" icon="i-lucide-heart-off" class="opacity-0 group-hover:opacity-100 transition-opacity shrink-0" @click="removeTrack(t, i)" />
+            <UButton
+              size="2xs"
+              variant="ghost"
+              color="error"
+              icon="i-lucide-heart-off"
+              class="opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+              aria-label="Retirer des titres aimés"
+              @click="removeTrack(t, i)"
+            />
           </div>
         </div>
       </template>

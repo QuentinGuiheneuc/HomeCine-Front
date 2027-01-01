@@ -3,6 +3,8 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useToast, useDashboard } from '#imports'
 import { useRouter } from 'vue-router'
 
+useHead({ title: 'Appareils' })
+
 const { isDeviceSlideoverOpen, activeDeviceKey, DeviceAddSlideover } = useDashboard?.() ?? {
   isDeviceSlideoverOpen: ref(false),
   activeDeviceKey: ref<string | null>(null),
@@ -385,9 +387,12 @@ function refresh() {
                     <UIcon :name="val(p.dir, d.key, p.level) === 0 ? p.iconOff : p.icon" class="size-3.5 text-dimmed shrink-0" />
                     <div class="flex-1 min-w-0">
                       <input
-                        type="range" min="0" max="100"
+                        type="range"
+                        min="0"
+                        max="100"
                         :value="val(p.dir, d.key, p.level)"
                         class="range-primary-0 cursor-pointer"
+                        :aria-label="`${p.dir === 'input' ? 'Entrée' : 'Sortie'} ${d.name}`"
                         @input="onSlider(p.dir, d.key, +($event.target as HTMLInputElement).value)"
                       />
                     </div>
@@ -409,7 +414,16 @@ function refresh() {
                         <div class="flex-1 h-1.5 rounded overflow-hidden">
                           <div class="h-full rounded" :style="{ width: chVal(p.dir, d.key, ch, v) + '%', background: `linear-gradient(to right,#059669,${p.mid} 60%,${p.hi} ${p.chHiStop}%,#ef4444)` }" />
                         </div>
-                        <input type="range" min="0" max="100" :value="chVal(p.dir, d.key, ch, v)" class="w-16 cursor-pointer" :class="p.chRange" @input="onChSlider(p.dir, d.key, ch, +($event.target as HTMLInputElement).value)" />
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          :value="chVal(p.dir, d.key, ch, v)"
+                          class="w-16 cursor-pointer"
+                          :class="p.chRange"
+                          :aria-label="`${p.dir === 'input' ? 'Entrée' : 'Sortie'} ${d.name} : ${ch}`"
+                          @input="onChSlider(p.dir, d.key, ch, +($event.target as HTMLInputElement).value)"
+                        />
                         <span class="font-mono w-7 text-right">{{ chVal(p.dir, d.key, ch, v) }}</span>
                       </div>
                     </div>
@@ -435,7 +449,13 @@ function refresh() {
                 <UButton v-if="d.online" size="xs" variant="ghost" color="neutral" icon="i-lucide-external-link" @click="router.push(`/devices/${d.id}`)">Ouvrir</UButton>
                 <details class="relative">
                   <summary class="cursor-pointer select-none list-none">
-                    <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-code-2" />
+                    <UButton
+                      size="2xs"
+                      variant="ghost"
+                      color="neutral"
+                      icon="i-lucide-code-2"
+                      aria-label="Configuration brute (JSON)"
+                    />
                   </summary>
                   <div class="absolute z-10 right-0 bottom-8 w-80 max-h-56 overflow-auto rounded-lg border border-[#252525] shadow-lg p-2">
                     <pre class="text-[9px] whitespace-pre-wrap break-all text-dimmed">{{ JSON.stringify(d.allconfig, null, 2) }}</pre>

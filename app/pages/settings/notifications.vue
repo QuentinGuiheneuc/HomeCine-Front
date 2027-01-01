@@ -1,4 +1,6 @@
 <script setup lang="ts">
+useHead({ title: 'Paramètres : notifications' })
+
 const { preferences, pushSubscribed, loading, saving, loadPreferences, persistPreferences, checkPushStatus, enablePush, disablePush } = useNotifications()
 
 onMounted(async () => {
@@ -70,6 +72,7 @@ const eventSections = computed(() => [{
           </div>
           <USwitch
             :model-value="pushSubscribed"
+            aria-label="Navigateur push"
             @update:model-value="onTogglePush"
           />
         </div>

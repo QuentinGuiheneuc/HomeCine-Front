@@ -16,6 +16,8 @@ import HpBluetooth from '@/components/hp/HpBluetooth.vue'
 import HpEcranBatterie from '@/components/hp/HpEcranBatterie.vue'
 import HpInfo from '@/components/hp/HpInfo.vue'
 
+useHead({ title: 'Appareil' })
+
 const device = ref<Device | null>(null)
 const router = useRouter()
 const { ok, ko, info } = useToastHelpers()
@@ -808,9 +810,13 @@ onMounted(async () => {
           </div>
           <div class="space-y-1">
             <div class="text-xs text-dimmed">Canaux source</div>
-            <USelect v-model="zonesSourceChannels" :items="[
+            <USelect
+              v-model="zonesSourceChannels"
+              :items="[
               {label:'2', value:2},{label:'6', value:6},{label:'8', value:8},{label:'10', value:10},{label:'12', value:12},{label:'16', value:16},{label:'24', value:24}
-            ]" />
+            ]"
+              aria-label="Canaux source"
+            />
           </div>
         </div>
 
@@ -825,17 +831,35 @@ onMounted(async () => {
           <div v-for="(z,i) in zones" :key="i" class="flex flex-wrap gap-2 items-end border border-default rounded-lg p-3">
             <div class="min-w-[160px] flex-1 space-y-1">
               <div class="text-xs text-dimmed">Nom</div>
-              <UInput v-model="z.name" />
+              <UInput
+                v-model="z.name"
+                aria-label="Nom"
+              />
             </div>
             <div class="w-32 space-y-1">
               <div class="text-xs text-dimmed">L</div>
-              <USelect v-model="z.L" :items="Array.from({length: zonesSourceChannels},(_,k)=>({label:String(k), value:k}))" />
+              <USelect
+                v-model="z.L"
+                :items="Array.from({length: zonesSourceChannels},(_,k)=>({label:String(k), value:k}))"
+                :aria-label="`Zone ${z.name || i + 1} : L`"
+              />
             </div>
             <div class="w-32 space-y-1">
               <div class="text-xs text-dimmed">R</div>
-              <USelect v-model="z.R" :items="Array.from({length: zonesSourceChannels},(_,k)=>({label:String(k), value:k}))" />
+              <USelect
+                v-model="z.R"
+                :items="Array.from({length: zonesSourceChannels},(_,k)=>({label:String(k), value:k}))"
+                :aria-label="`Zone ${z.name || i + 1} : R`"
+              />
             </div>
-            <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-trash-2" @click="removeZone(i)" />
+            <UButton
+              size="2xs"
+              variant="ghost"
+              color="neutral"
+              icon="i-lucide-trash-2"
+              :aria-label="`Supprimer la zone ${z.name || i + 1}`"
+              @click="removeZone(i)"
+            />
           </div>
         </div>
       </UPageCard>
@@ -903,30 +927,46 @@ onMounted(async () => {
           </div>
           <div class="space-y-1">
             <div class="text-xs text-dimmed">Canaux source</div>
-            <USelect v-model="pcmSourceChannels" :items="[
+            <USelect
+              v-model="pcmSourceChannels"
+              :items="[
               {label:'2', value:2},{label:'6', value:6},{label:'8', value:8},{label:'12', value:12},{label:'16', value:16}
-            ]" />
+            ]"
+              aria-label="Canaux source"
+            />
           </div>
         </div>
 
         <div class="grid gap-4 md:grid-cols-4">
           <div class="space-y-1">
             <div class="text-xs text-dimmed">Mode</div>
-            <USelect v-model="routeMode" :items="[
+            <USelect
+              v-model="routeMode"
+              :items="[
               {label:'Stéréo (L/R)', value:'stereo'},
               {label:'Mono (1 canal)', value:'mono'},
               {label:'Copie N canaux', value:'copy'}
-            ]" />
+            ]"
+              aria-label="Mode"
+            />
           </div>
 
           <template v-if="routeMode==='stereo'">
             <div class="space-y-1">
               <div class="text-xs text-dimmed">L</div>
-              <USelect v-model="routeL" :items="Array.from({length: pcmSourceChannels},(_,i)=>({label:String(i), value:i}))" />
+              <USelect
+                v-model="routeL"
+                :items="Array.from({length: pcmSourceChannels},(_,i)=>({label:String(i), value:i}))"
+                aria-label="L"
+              />
             </div>
             <div class="space-y-1">
               <div class="text-xs text-dimmed">R</div>
-              <USelect v-model="routeR" :items="Array.from({length: pcmSourceChannels},(_,i)=>({label:String(i), value:i}))" />
+              <USelect
+                v-model="routeR"
+                :items="Array.from({length: pcmSourceChannels},(_,i)=>({label:String(i), value:i}))"
+                aria-label="R"
+              />
             </div>
             <div class="space-y-1">
               <div class="text-xs text-dimmed">Sortie</div>
@@ -937,7 +977,11 @@ onMounted(async () => {
           <template v-else-if="routeMode==='mono'">
             <div class="space-y-1">
               <div class="text-xs text-dimmed">Canal mono</div>
-              <USelect v-model="routeMono" :items="Array.from({length: pcmSourceChannels},(_,i)=>({label:String(i), value:i}))" />
+              <USelect
+                v-model="routeMono"
+                :items="Array.from({length: pcmSourceChannels},(_,i)=>({label:String(i), value:i}))"
+                aria-label="Canal mono"
+              />
             </div>
             <div class="space-y-1">
               <div class="text-xs text-dimmed">Sortie</div>
@@ -952,7 +996,11 @@ onMounted(async () => {
           <template v-else>
             <div class="space-y-1">
               <div class="text-xs text-dimmed">N sortie</div>
-              <USelect v-model="routeCopyN" :items="Array.from({length: pcmSourceChannels},(_,i)=>({label:String(i+1), value:i+1}))" />
+              <USelect
+                v-model="routeCopyN"
+                :items="Array.from({length: pcmSourceChannels},(_,i)=>({label:String(i+1), value:i+1}))"
+                aria-label="N sortie"
+              />
             </div>
             <div class="md:col-span-2 text-xs text-dimmed">
               Copie 0→0, 1→1, ...
@@ -999,7 +1047,13 @@ onMounted(async () => {
           <div class="font-medium">Preview (généré)</div>
           <UButton size="xs" variant="ghost" icon="i-lucide-refresh-ccw" @click="fetchAll">Reload</UButton>
         </div>
-        <UTextarea :model-value="previewText" :rows="14" class="font-mono text-xs" readonly />
+        <UTextarea
+          :model-value="previewText"
+          :rows="14"
+          class="font-mono text-xs"
+          readonly
+          aria-label="Aperçu"
+        />
       </UPageCard>
 
       <UPageCard variant="subtle" :ui="{ container:'p-4 gap-y-3' }">
@@ -1007,7 +1061,13 @@ onMounted(async () => {
           <div class="font-medium">/etc/asound.conf (réel)</div>
           <UButton size="xs" variant="ghost" icon="i-lucide-refresh-ccw" @click="fetchAll">Reload</UButton>
         </div>
-        <UTextarea :model-value="asoundText" :rows="14" class="font-mono text-xs" readonly />
+        <UTextarea
+          :model-value="asoundText"
+          :rows="14"
+          class="font-mono text-xs"
+          readonly
+          aria-label="asound.conf"
+        />
       </UPageCard>
     </div>
 
@@ -1053,6 +1113,7 @@ onMounted(async () => {
                 color="error"
                 variant="ghost"
                 icon="i-lucide-trash-2"
+                aria-label="Retirer instance snap"
                 @click="removeSnapClient(b)"
               />
             </UTooltip>
@@ -1068,6 +1129,7 @@ onMounted(async () => {
               Auto start
               <USwitch
                 v-model="b.cfg.autoStart"
+                aria-label="Auto start"
                 @click="toggleAutostart(b)"
               />
             </div>
@@ -1075,6 +1137,7 @@ onMounted(async () => {
               Auto restart
               <USwitch
                 v-model="b.cfg.autoRestart"
+                aria-label="Auto restart"
                 @click="toggleAutoRestart(b)"
               />
             </div>
@@ -1082,6 +1145,7 @@ onMounted(async () => {
               Start and Stop
               <USwitch
                 v-model="b.running"
+                aria-label="Start and Stop"
                 @click="StartSnapClient(b)"
               />
             </div>
@@ -1130,15 +1194,24 @@ onMounted(async () => {
           <div class="flex items-center justify-between pt-2">
             <div class="text-xs text-dimmed">
               Auto start
-              <USwitch v-model="addsnapcli.cfg.autoRestart" />
+              <USwitch
+                v-model="addsnapcli.cfg.autoRestart"
+                aria-label="Auto start"
+              />
             </div>
             <div class="text-xs text-dimmed">
               Auto restart
-              <USwitch v-model="addsnapcli.cfg.autoStart" />
+              <USwitch
+                v-model="addsnapcli.cfg.autoStart"
+                aria-label="Auto restart"
+              />
             </div>
             <div class="text-xs text-dimmed">
               StartNow
-              <USwitch v-model="addsnapcli.cfg.StartNow" />
+              <USwitch
+                v-model="addsnapcli.cfg.StartNow"
+                aria-label="StartNow"
+              />
             </div>
           </div>
           <div class="space-y-2">
@@ -1147,12 +1220,20 @@ onMounted(async () => {
 
               <div class="min-w-[260px] flex-1 space-y-1">
                 <div class="text-xs text-dimmed">Carte</div>
-                <USelect v-model="addsnapcli.cfg.soundcard" :items="PcmOptionsName" />
+                <USelect
+                  v-model="addsnapcli.cfg.soundcard"
+                  :items="PcmOptionsName"
+                  aria-label="Carte"
+                />
               </div>
 
               <div class="w-32 space-y-1">
                 <div class="text-xs text-dimmed">Canaux</div>
-                <USelect v-model="addsnapcli.cfg.player" :items="[{label:'alsa',value:'alsa'}]" />
+                <USelect
+                  v-model="addsnapcli.cfg.player"
+                  :items="[{label:'alsa',value:'alsa'}]"
+                  aria-label="Player"
+                />
               </div>
 
               <div class="flex gap-1">

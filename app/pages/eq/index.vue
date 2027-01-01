@@ -12,6 +12,8 @@ import {
   type UiBand
 } from "~/utils/eqTools"
 
+useHead({ title: 'Égaliseur' })
+
 const toast = useToast()
 
 type LayoutDef = {
@@ -400,7 +402,12 @@ watch([eqCurve, dbRange, gainIn, gainOut], scheduleDraw)
           class="mb-0 flex items-center"
         >
           <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:ms-auto">
-            <USelect v-model="selectedPresetName" :items="presetItems" class="min-w-[160px]" />
+            <USelect
+              v-model="selectedPresetName"
+              :items="presetItems"
+              class="min-w-[160px]"
+              aria-label="Preset"
+            />
             <UButton color="neutral" variant="soft" :loading="pending" @click="fetchEq">Reload</UButton>
             <UButton color="neutral" variant="soft" @click="resetChannel">Reset canal</UButton>
             <UButton color="primary" icon="i-lucide-save" @click="postEqPreset">Sauvegarder</UButton>
@@ -430,18 +437,35 @@ watch([eqCurve, dbRange, gainIn, gainOut], scheduleDraw)
           <div class="flex flex-wrap gap-3 items-end">
             <div class="min-w-[160px]">
               <div class="text-sm text-dimmed mb-1">Points</div>
-              <UInput v-model.number="curvePoints" type="number" :min="64" :max="2048" />
+              <UInput
+                v-model.number="curvePoints"
+                type="number"
+                :min="64"
+                :max="2048"
+                aria-label="Points"
+              />
             </div>
             <div class="min-w-[160px]">
               <div class="text-sm text-dimmed mb-1">dB range (±)</div>
-              <UInput v-model.number="dbRange" type="number" :min="6" :max="36" />
+              <UInput
+                v-model.number="dbRange"
+                type="number"
+                :min="6"
+                :max="36"
+                aria-label="dB range (±)"
+              />
             </div>
             <div class="ms-auto flex gap-3">
               <div class="w-[120px]">
                 <div class="text-sm text-dimmed mb-1">
                   Gain entrée (dB)
                 </div>
-                <UInput v-model.number="gainIn" type="number" step="0.5" />
+                <UInput
+                  v-model.number="gainIn"
+                  type="number"
+                  step="0.5"
+                  aria-label="Gain entrée (dB)"
+                />
               </div>
               <div class="w-[120px]">
                 <div class="text-sm text-dimmed mb-1">
@@ -452,6 +476,7 @@ watch([eqCurve, dbRange, gainIn, gainOut], scheduleDraw)
                   type="number"
                   step="0.5"
                   :max="12"
+                  aria-label="Gain sortie (dB)"
                 />
               </div>
             </div>
@@ -505,6 +530,7 @@ watch([eqCurve, dbRange, gainIn, gainOut], scheduleDraw)
                   color="red"
                   variant="ghost"
                   icon="i-lucide-trash-2"
+                  :aria-label="`Supprimer la cellule ${b.cell}`"
                   @click="bands.splice(bands.indexOf(b), 1)"
                 />
               </div>
@@ -524,6 +550,7 @@ watch([eqCurve, dbRange, gainIn, gainOut], scheduleDraw)
                     { label: 'Plage gain', value: 'rangegain' },
                     { label: 'Passe-bande', value: 'bandpass' }
                   ]"
+                  :aria-label="`Cellule ${b.cell} : type`"
                 />
               </div>
 
@@ -538,6 +565,7 @@ watch([eqCurve, dbRange, gainIn, gainOut], scheduleDraw)
                       type="number"
                       :min="0"
                       :max="20000"
+                      aria-label="De (Hz)"
                     />
                   </div>
                   <div>
@@ -551,6 +579,7 @@ watch([eqCurve, dbRange, gainIn, gainOut], scheduleDraw)
                       :max="20000"
                       :color="b.freq < b.freq2 ? 'primary' : 'error'"
                       :highlight="!(b.freq < b.freq2)"
+                      aria-label="À (Hz)"
                     />
                   </div>
                 </div>
@@ -564,9 +593,14 @@ watch([eqCurve, dbRange, gainIn, gainOut], scheduleDraw)
                   <UBadge variant="subtle">{{ b.freq }} Hz</UBadge>
                 </div>
                 <input
-                  type="range" min="20" max="20000" step="1"
+                  type="range"
+                  min="20"
+                  max="20000"
+                  step="1"
                   class="w-full accent-current h-1.5 range-primary-0"
                   :value="b.freq"
+                  :aria-label="`Cellule ${b.cell} : fréquence`"
+                  :aria-valuetext="`${b.freq} Hz`"
                   @input="b.freq = ($event.target as HTMLInputElement).valueAsNumber"
                 />
               </div>
@@ -577,9 +611,13 @@ watch([eqCurve, dbRange, gainIn, gainOut], scheduleDraw)
                   <UBadge variant="subtle">{{ b.q.toFixed(2) }}</UBadge>
                 </div>
                 <input
-                  type="range" min="0.10" max="100" step="0.01"
+                  type="range"
+                  min="0.10"
+                  max="100"
+                  step="0.01"
                   class="w-full accent-current h-1.5 range-primary-0"
                   :value="b.q"
+                  :aria-label="`Cellule ${b.cell} : Q`"
                   @input="b.q = Number(($event.target as HTMLInputElement).value)"
                 />
               </div>
@@ -590,10 +628,15 @@ watch([eqCurve, dbRange, gainIn, gainOut], scheduleDraw)
                   <UBadge variant="subtle">{{ b.gainDb.toFixed(1) }} dB</UBadge>
                 </div>
                 <input
-                  type="range" min="-38" max="18" step="0.1"
+                  type="range"
+                  min="-38"
+                  max="18"
+                  step="0.1"
                   class="w-full accent-current h-1.5 range-primary-0"
                   :disabled="b.type === 'highpass' || b.type === 'lowpass' || b.type === 'bandpass'"
                   :value="b.gainDb"
+                  :aria-label="`Cellule ${b.cell} : gain`"
+                  :aria-valuetext="`${b.gainDb.toFixed(1)} dB`"
                   @input="b.gainDb = Number(($event.target as HTMLInputElement).value)"
                 />
               </div>

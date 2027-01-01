@@ -401,9 +401,16 @@ watch(activeDeviceKey, async (key) => {
                     <!-- Slider master -->
                     <div class="flex items-center gap-2">
                       <div class="flex-1 min-w-0">
-                        <input type="range" min="0" max="100" :value="val(p.dir, d.key, p.level)"
-                          class="cursor-pointer" :class="p.range"
-                          @input="onSlider(p.dir, d.key, +($event.target as HTMLInputElement).value)" />
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          :value="val(p.dir, d.key, p.level)"
+                          class="cursor-pointer"
+                          :class="p.range"
+                          :aria-label="`${p.dir === 'input' ? 'Entrée' : 'Sortie'} ${d.name}`"
+                          @input="onSlider(p.dir, d.key, +($event.target as HTMLInputElement).value)"
+                        />
                       </div>
                       <span class="w-8 text-right font-mono text-[10px] shrink-0">{{ val(p.dir, d.key, p.level) }}%</span>
                     </div>
@@ -427,9 +434,16 @@ watch(activeDeviceKey, async (key) => {
                           <div class="h-1 rounded overflow-hidden bg-[#1c1c1c]">
                             <div class="h-full rounded" :style="{ width: chVal(p.dir, d.key, ch, Number(v)) + '%', background: `linear-gradient(to right,#059669,${p.mid} 60%,${p.hi} 80%,#ef4444)` }" />
                           </div>
-                          <input type="range" min="0" max="100" :value="chVal(p.dir, d.key, ch, Number(v))"
-                            class="cursor-pointer" :class="p.range"
-                            @input="onChSlider(p.dir, d.key, ch, +($event.target as HTMLInputElement).value)" />
+                          <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            :value="chVal(p.dir, d.key, ch, Number(v))"
+                            class="cursor-pointer"
+                            :class="p.range"
+                            :aria-label="`${p.dir === 'input' ? 'Entrée' : 'Sortie'} ${d.name} : ${ch}`"
+                            @input="onChSlider(p.dir, d.key, ch, +($event.target as HTMLInputElement).value)"
+                          />
                         </div>
                       </div>
                     </details>
@@ -505,10 +519,15 @@ watch(activeDeviceKey, async (key) => {
                   <div class="flex items-center gap-2">
                     <UIcon name="i-lucide-volume-2" class="size-3.5 text-dimmed shrink-0" />
                     <div class="flex-1 min-w-0">
-                      <input type="range" min="0" max="100"
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
                         :value="snapClientByIp(d.ip)?.config?.volume?.percent ?? 100"
                         class="range-primary-0 cursor-pointer"
-                        @change="setSnapVolume(snapClientByIp(d.ip)!.id,+($event.target as HTMLInputElement).value)" />
+                        :aria-label="`Volume Snap ${d.name}`"
+                        @change="setSnapVolume(snapClientByIp(d.ip)!.id,+($event.target as HTMLInputElement).value)"
+                      />
                     </div>
                     <span class="w-8 text-right font-mono text-[10px]">{{ snapClientByIp(d.ip)?.config?.volume?.percent ?? 100 }}%</span>
                     <UBadge v-if="snapClientByIp(d.ip)?.config?.volume?.muted" size="xs" color="warning" variant="subtle">Mute</UBadge>

@@ -40,7 +40,7 @@ function onDblClick() {
     <span class="text-xs text-dimmed w-12 text-right">{{ toTime(track.duration_ms) }}</span>
 
     <!-- Actions visibles au survol, comme sur le lecteur -->
-    <div class="ms-2 hidden items-center gap-1 group-hover:flex">
+    <div class="ms-2 flex items-center gap-1 opacity-0 group-hover:opacity-100">
       <UButton
         icon="i-lucide-play"
         variant="ghost"

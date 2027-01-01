@@ -51,15 +51,30 @@ watch(() => localCfg.value?.typeStream, ensureSubConfigs, { immediate: true })
         </div>
         <div>
           <label class="text-sm text-dimmed">Sample rate (Hz)</label>
-          <UInput v-model.number="localCfg.input.rate" type="number" class="mt-1" />
+          <UInput
+            v-model.number="localCfg.input.rate"
+            type="number"
+            class="mt-1"
+            aria-label="Sample rate (Hz)"
+          />
         </div>
         <div>
           <label class="text-sm text-dimmed">Canaux</label>
-          <UInput v-model.number="localCfg.input.channels" type="number" class="mt-1" />
+          <UInput
+            v-model.number="localCfg.input.channels"
+            type="number"
+            class="mt-1"
+            aria-label="Canaux"
+          />
         </div>
         <div>
           <label class="text-sm text-dimmed">Period size</label>
-          <UInput v-model.number="localCfg.input.periodsize" type="number" class="mt-1" />
+          <UInput
+            v-model.number="localCfg.input.periodsize"
+            type="number"
+            class="mt-1"
+            aria-label="Period size"
+          />
         </div>
       </div>
     </div>
@@ -75,15 +90,31 @@ watch(() => localCfg.value?.typeStream, ensureSubConfigs, { immediate: true })
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label class="text-sm text-dimmed">Layout de sortie</label>
-          <USelect v-model="localCfg.output.layout" :items="LAYOUT_ITEMS" class="mt-1" />
+          <USelect
+            v-model="localCfg.output.layout"
+            :items="LAYOUT_ITEMS"
+            class="mt-1"
+            aria-label="Layout de sortie"
+          />
         </div>
         <div>
           <label class="text-sm text-dimmed">Sample rate sortie (Hz)</label>
-          <UInput v-model.number="localCfg.output.rate" type="number" class="mt-1" />
+          <UInput
+            v-model.number="localCfg.output.rate"
+            type="number"
+            class="mt-1"
+            aria-label="Sample rate sortie (Hz)"
+          />
         </div>
         <div>
           <label class="text-sm text-dimmed">Master gain (dB)</label>
-          <UInput v-model.number="localCfg.output.master_gain_db" type="number" step="0.5" class="mt-1" />
+          <UInput
+            v-model.number="localCfg.output.master_gain_db"
+            type="number"
+            step="0.5"
+            class="mt-1"
+            aria-label="Master gain (dB)"
+          />
         </div>
       </div>
     </div>
@@ -96,7 +127,11 @@ watch(() => localCfg.value?.typeStream, ensureSubConfigs, { immediate: true })
         <UIcon name="i-lucide-send" class="size-4" />
         Transport de sortie
       </div>
-      <USelect v-model="localCfg.typeStream" :items="STREAM_TYPE_ITEMS" />
+      <USelect
+        v-model="localCfg.typeStream"
+        :items="STREAM_TYPE_ITEMS"
+        aria-label="Transport de sortie"
+      />
     </div>
 
     <LocalStreamConfig

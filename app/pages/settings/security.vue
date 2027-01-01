@@ -4,6 +4,8 @@ import type { FormError, FormSubmitEvent } from '@nuxt/ui'
 import http, { ATTENDRE_AUTRE_ONGLET } from '@/src/lib/https'
 import { useStorage } from '@vueuse/core'
 
+useHead({ title: 'Paramètres : sécurité' })
+
 const toast = useToast()
 const { user } = useCurrentUser()
 

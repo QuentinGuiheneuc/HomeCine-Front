@@ -2,6 +2,8 @@
 import { ref, computed, onMounted } from 'vue'
 import http from '@/src/lib/https'
 
+useHead({ title: 'Bluetooth' })
+
 type BtAdapter = {
   name?: string
   alias?: string
@@ -260,7 +262,11 @@ onMounted(async () => {
       <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
         <div>
           <label class="text-xs text-dimmed block mb-1">Durée scan (ms)</label>
-          <UInput v-model.number="scanDurationMs" type="number" />
+          <UInput
+            v-model.number="scanDurationMs"
+            type="number"
+            aria-label="Durée scan (ms)"
+          />
         </div>
 
         <div>
@@ -272,6 +278,7 @@ onMounted(async () => {
               { label: 'LE', value: 'le' },
               { label: 'BR/EDR', value: 'bredr' }
             ]"
+            aria-label="Transport"
           />
         </div>
 
@@ -282,7 +289,10 @@ onMounted(async () => {
 
         <div class="flex items-center gap-3">
           <div class="flex items-center gap-2">
-            <USwitch v-model="scanDuplicateData" />
+            <USwitch
+              v-model="scanDuplicateData"
+              aria-label="duplicateData"
+            />
             <span class="text-xs text-dimmed">duplicateData</span>
           </div>
 

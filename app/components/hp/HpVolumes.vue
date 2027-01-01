@@ -94,6 +94,7 @@ onMounted(load)
             :model-value="s.pourcent ?? 0"
             :min="0"
             :max="100"
+            :aria-label="s.libelle"
             @update:model-value="(v?: number | number[]) => s.pourcent = Number(v)"
             @change="setSource(s)"
           />
@@ -109,6 +110,7 @@ onMounted(load)
                 :max="100"
                 size="xs"
                 class="flex-1"
+                :aria-label="`${p.paire} : ${label}`"
                 @change="setPaire(p, c)"
               />
               <span class="w-10 text-right text-xs font-mono">{{ p.canaux[c] }}</span>

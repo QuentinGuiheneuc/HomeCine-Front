@@ -74,7 +74,14 @@ onMounted(load)
       <UIcon name="i-lucide-chevron-down" class="size-4 text-dimmed shrink-0" />
     </UButton>
       <UTooltip text="Gérer les FIFO">
-        <UButton icon="i-lucide-settings-2" color="neutral" variant="soft" square to="/settings/fifo" />
+        <UButton
+          icon="i-lucide-settings-2"
+          color="neutral"
+          variant="soft"
+          square
+          to="/settings/fifo"
+          aria-label="Gérer les FIFO"
+        />
       </UTooltip>
     </div>
 
@@ -96,7 +103,15 @@ onMounted(load)
         <div class="p-5 space-y-3 max-h-[85vh] overflow-y-auto">
           <div class="flex items-center justify-between gap-3">
             <p class="text-xs text-dimmed">Tubes déclarés dans Réglages → FIFO.</p>
-            <UButton icon="i-lucide-refresh-cw" size="xs" color="neutral" variant="ghost" :loading="loading" @click="load" />
+            <UButton
+              icon="i-lucide-refresh-cw"
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              :loading="loading"
+              aria-label="Recharger les FIFO"
+              @click="load"
+            />
           </div>
 
           <div v-if="loading && !fifos.length" class="space-y-1">

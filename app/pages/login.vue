@@ -14,6 +14,7 @@
             type="button"
             role="switch"
             :aria-checked="isDark"
+            aria-label="Thème sombre"
             @click="toggleTheme"
             class="relative h-6 w-11 rounded-full border transition
                    bg-zinc-200 border-zinc-300
@@ -92,6 +93,8 @@
 
 <script setup lang="ts">
 import { useAuth } from '@/composables/useAuth'
+
+useHead({ title: 'Connexion' })
 
 onMounted(() => {
   document.title = 'Login - HomeCine'

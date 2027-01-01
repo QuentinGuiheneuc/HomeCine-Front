@@ -32,12 +32,19 @@ watch(() => localCfg.value?.typeStream, ensureSubConfigs, { immediate: true })
 
       <div>
         <label class="text-sm text-dimmed">Loop</label>
-        <USwitch v-model="localCfg.loop" />
+        <USwitch
+          v-model="localCfg.loop"
+          aria-label="Loop"
+        />
       </div>
 
       <div class="md:col-span-2">
         <label class="text-sm text-dimmed">Type Stream</label>
-        <USelect v-model="localCfg.typeStream" :items="STREAM_TYPE_ITEMS" />
+        <USelect
+          v-model="localCfg.typeStream"
+          :items="STREAM_TYPE_ITEMS"
+          aria-label="Type Stream"
+        />
       </div>
     </div>
 

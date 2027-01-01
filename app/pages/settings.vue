@@ -2,6 +2,8 @@
 import type { NavigationMenuItem } from '@nuxt/ui'
 import type { Droit } from '@/src/api/admin'
 
+useHead({ title: 'Paramètres' })
+
 const { peut } = useCurrentUser()
 
 const baseLinks: NavigationMenuItem[] = [

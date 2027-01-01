@@ -3,6 +3,8 @@ import { ref, computed, onMounted } from 'vue'
 import http from '@/src/lib/https'
 import { useToast } from '#imports'
 
+useHead({ title: 'Contrôle' })
+
 const toast = useToast()
 
 /* ---------------------------------
@@ -782,6 +784,7 @@ onMounted(async () => {
                 v-model="editor.from"
                 size="sm"
                 :items="toSelectItems(getInputNames())"
+                aria-label="Input"
               />
             </div>
 
@@ -791,16 +794,25 @@ onMounted(async () => {
                 v-model="editor.action"
                 size="sm"
                 :items="currentInputActionItems"
+                aria-label="Action"
               />
             </div>
 
             <div>
               <label class="text-xs text-dimmed block mb-1">Cooldown (ms)</label>
-              <UInput v-model.number="editor.cooldownMs" type="number" min="0" />
+              <UInput
+                v-model.number="editor.cooldownMs"
+                type="number"
+                min="0"
+                aria-label="Cooldown (ms)"
+              />
             </div>
 
             <div class="flex items-center gap-3 pt-5">
-              <USwitch v-model="editor.enabled" />
+              <USwitch
+                v-model="editor.enabled"
+                aria-label="Enabled"
+              />
               <span class="text-sm">Enabled</span>
             </div>
 
@@ -816,12 +828,19 @@ onMounted(async () => {
                   { label: 'Hold', value: 'hold' },
                   { label: 'Value', value: 'value' }
                 ]"
+                aria-label="When"
               />
             </div>
 
             <div v-if="editor.whenMode === 'value'">
               <label class="text-xs text-dimmed block mb-1">when.value</label>
-              <UInput v-model.number="editor.whenValue" type="number" min="0" max="2" />
+              <UInput
+                v-model.number="editor.whenValue"
+                type="number"
+                min="0"
+                max="2"
+                aria-label="when.value"
+              />
             </div>
           </div>
 
@@ -859,6 +878,7 @@ onMounted(async () => {
                     v-model="target.moduleName"
                     size="sm"
                     :items="toSelectItems(getOutputNames())"
+                    aria-label="Module output"
                     @update:model-value="updateTargetModule(index)"
                   />
                 </div>
@@ -869,6 +889,7 @@ onMounted(async () => {
                     v-model="target.fn"
                     size="sm"
                     :items="toSelectItems(getOutputFunctions(target.moduleName))"
+                    aria-label="Fonction"
                     @update:model-value="updateTargetFunction(index)"
                   />
                 </div>
@@ -920,7 +941,10 @@ onMounted(async () => {
                   </label>
 
                   <div v-if="getArgInputKind(meta) === 'boolean'" class="flex items-center gap-3 pt-2">
-                    <USwitch v-model="target.argsModel[argName]" />
+                    <USwitch
+                      v-model="target.argsModel[argName]"
+                      :aria-label="getArgLabel(argName, meta)"
+                    />
                     <span class="text-sm">{{ getArgLabel(argName, meta) }}</span>
                   </div>
 
@@ -938,6 +962,7 @@ onMounted(async () => {
                     :model-value="prettyJson(target.argsModel[argName] ?? (meta.type === 'array' ? [] : {}))"
                     :rows="6"
                     class="font-mono"
+                    :aria-label="getArgLabel(argName, meta)"
                     @update:model-value="(val) => {
                       try {
                         target.argsModel[argName] = JSON.parse(val)
@@ -968,6 +993,7 @@ onMounted(async () => {
                   v-model="target.argsText"
                   :rows="8"
                   class="font-mono"
+                  aria-label="args (JSON)"
                 />
                 <div class="text-[11px] text-dimmed mt-1">
                   Aucun schema disponible pour cette fonction. Mode JSON brut.
@@ -1096,6 +1122,7 @@ onMounted(async () => {
                   <USwitch
                     :model-value="rule.enabled !== false"
                     :disabled="actionLoading === `toggle:${rule.id}`"
+                    :aria-label="`Enabled : ${rule.name || rule.id}`"
                     @update:model-value="toggleRule(rule)"
                   />
                 </div>

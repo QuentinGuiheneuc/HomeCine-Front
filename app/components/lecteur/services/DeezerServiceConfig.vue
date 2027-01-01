@@ -30,42 +30,70 @@ const framesPerBufferItems = computed(() => typeStreamOptions.deezer?.frames_per
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
         <label class="text-sm text-dimmed">Backend</label>
-        <UInput v-model="localCfg.backend" />
+        <UInput
+          v-model="localCfg.backend"
+          aria-label="Backend"
+        />
       </div>
 
       <div>
         <label class="text-sm text-dimmed">Bitrate</label>
-        <USelect v-model="localCfg.bitrate" :items="bitrateItems" />
+        <USelect
+          v-model="localCfg.bitrate"
+          :items="bitrateItems"
+          aria-label="Bitrate"
+        />
       </div>
 
       <div>
         <label class="text-sm text-dimmed">Initial volume</label>
-        <UInput v-model="localCfg['initial-volume']" />
+        <UInput
+          v-model="localCfg['initial-volume']"
+          aria-label="Initial volume"
+        />
       </div>
 
       <div>
         <label class="text-sm text-dimmed">Device type</label>
-        <USelect v-model="localCfg['device-type']" :items="deviceTypeItems" />
+        <USelect
+          v-model="localCfg['device-type']"
+          :items="deviceTypeItems"
+          aria-label="Device type"
+        />
       </div>
 
       <div class="md:col-span-2">
         <label class="text-sm text-dimmed">Path audio (base)</label>
-        <UInput v-model="localCfg['path-audio']" />
+        <UInput
+          v-model="localCfg['path-audio']"
+          aria-label="Path audio (base)"
+        />
       </div>
 
       <div>
         <label class="text-sm text-dimmed">Frames / buffer</label>
-        <USelect v-model="localCfg.frames_per_buffer" :items="framesPerBufferItems" />
+        <USelect
+          v-model="localCfg.frames_per_buffer"
+          :items="framesPerBufferItems"
+          aria-label="Frames / buffer"
+        />
       </div>
 
       <div>
         <label class="text-sm text-dimmed">Normalisation volume</label>
-        <USwitch v-model="localCfg['enable-volume-normalisation']" />
+        <USwitch
+          v-model="localCfg['enable-volume-normalisation']"
+          aria-label="Normalisation volume"
+        />
       </div>
 
       <div class="md:col-span-2">
         <label class="text-sm text-dimmed">Type Stream</label>
-        <USelect v-model="localCfg.typeStream" :items="STREAM_TYPE_ITEMS" />
+        <USelect
+          v-model="localCfg.typeStream"
+          :items="STREAM_TYPE_ITEMS"
+          aria-label="Type Stream"
+        />
       </div>
     </div>
 

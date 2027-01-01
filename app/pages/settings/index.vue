@@ -3,6 +3,8 @@ import * as z from 'zod'
 import { ref, reactive, onMounted } from 'vue'
 import { GetUserProfile } from '../../src/api/user'
 
+useHead({ title: 'Paramètres : général' })
+
 const fileRef = ref<HTMLInputElement>()
 
 type UserProfile = {

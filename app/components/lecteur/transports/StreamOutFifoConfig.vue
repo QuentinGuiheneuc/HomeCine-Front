@@ -76,6 +76,7 @@ function onFifo(f: Fifo) {
         v-model="localValue.config"
         :items="audioConfigItems"
         class="min-w-[160px] w-full flex items-center h-8 rounded-md border border-accented bg-elevated text-sm font-mono"
+        aria-label="Layout de sortie"
       />
       <p v-if="mismatch" class="text-[11px] text-warning mt-1">
         {{ localValue.config }} = {{ mismatch }} canaux, le FIFO en a {{ localValue.channels }} : le son sortirait à la mauvaise vitesse.

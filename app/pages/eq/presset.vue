@@ -21,6 +21,8 @@ import {
   type EqTemplate, type EqTemplateBand, type EqTemplateInfo
 } from '@/src/api/eq'
 
+useHead({ title: 'Presets EQ' })
+
 const toast = useToast()
 
 /* Layouts et canaux du serveur (data/eq/chanels) : ils s'ajoutent et se suppriment */
@@ -404,6 +406,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
           variant="soft"
           icon="i-lucide-refresh-cw"
           :loading="pending"
+          aria-label="Recharger"
           @click="charger"
         />
         <UButton
@@ -430,6 +433,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
           <div
             v-for="t in liste"
             :key="t.name"
+            v-clavier
             class="flex items-start gap-2 rounded-md px-2 py-1.5 cursor-pointer hover:bg-elevated"
             :class="t.name === nom && !estNouveau ? 'bg-elevated' : ''"
             @click="ouvrir(t.name)"
@@ -450,6 +454,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
               color="error"
               variant="ghost"
               icon="i-lucide-trash-2"
+              :aria-label="`Supprimer ${t.name}`"
               @click.stop="supprimer(t.name)"
             />
           </div>
@@ -475,13 +480,22 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
                 <div class="text-sm text-dimmed mb-1">
                   Description
                 </div>
-                <UInput v-model="tpl.description" class="w-full" />
+                <UInput
+                  v-model="tpl.description"
+                  class="w-full"
+                  aria-label="Description"
+                />
               </div>
               <div class="w-28">
                 <div class="text-sm text-dimmed mb-1">
                   Gain entrée (dB)
                 </div>
-                <UInput v-model.number="tpl.gain_in_db" type="number" step="0.5" />
+                <UInput
+                  v-model.number="tpl.gain_in_db"
+                  type="number"
+                  step="0.5"
+                  aria-label="Gain entrée (dB)"
+                />
               </div>
               <div class="w-28">
                 <div class="text-sm text-dimmed mb-1">
@@ -492,6 +506,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
                   type="number"
                   step="0.5"
                   :max="12"
+                  aria-label="Gain sortie (dB)"
                 />
               </div>
               <div class="w-28">
@@ -584,6 +599,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
                 variant="soft"
                 icon="i-lucide-plus"
                 :disabled="!ajoutCanal"
+                aria-label="Ajouter le canal"
                 @click="ajouterCanal"
               />
               <UButton
@@ -613,6 +629,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
                     type="number"
                     :min="64"
                     :max="2048"
+                    aria-label="Points"
                   />
                 </div>
                 <div class="w-28">
@@ -624,6 +641,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
                     type="number"
                     :min="6"
                     :max="36"
+                    aria-label="dB range (±)"
                   />
                 </div>
                 <div class="ms-auto flex flex-wrap gap-2">
@@ -714,6 +732,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
                     color="error"
                     variant="ghost"
                     icon="i-lucide-trash-2"
+                    :aria-label="`Supprimer la cellule ${b.cell}`"
                     @click="bands.splice(bands.indexOf(b), 1)"
                   />
                 </div>
@@ -735,6 +754,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
                       { label: 'Plage gain', value: 'rangegain' },
                       { label: 'Passe-bande', value: 'bandpass' }
                     ]"
+                    :aria-label="`Cellule ${b.cell} : type`"
                   />
                 </div>
 
@@ -749,6 +769,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
                         type="number"
                         :min="0"
                         :max="20000"
+                        aria-label="De (Hz)"
                       />
                     </div>
                     <div>
@@ -762,6 +783,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
                         :max="20000"
                         :color="b.freq < b.freq2 ? 'primary' : 'error'"
                         :highlight="!(b.freq < b.freq2)"
+                        aria-label="À (Hz)"
                       />
                     </div>
                   </div>
@@ -785,6 +807,8 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
                     step="1"
                     class="w-full accent-current h-1.5 range-primary-0"
                     :value="b.freq"
+                    :aria-label="`Cellule ${b.cell} : fréquence`"
+                    :aria-valuetext="`${b.freq} Hz`"
                     @input="b.freq = ($event.target as HTMLInputElement).valueAsNumber"
                   >
                 </div>
@@ -805,6 +829,7 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
                     step="0.01"
                     class="w-full accent-current h-1.5 range-primary-0"
                     :value="b.q"
+                    :aria-label="`Cellule ${b.cell} : Q`"
                     @input="b.q = Number(($event.target as HTMLInputElement).value)"
                   >
                 </div>
@@ -826,6 +851,8 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
                     class="w-full accent-current h-1.5 range-primary-0"
                     :disabled="b.type === 'highpass' || b.type === 'lowpass' || b.type === 'bandpass'"
                     :value="b.gainDb"
+                    :aria-label="`Cellule ${b.cell} : gain`"
+                    :aria-valuetext="`${b.gainDb.toFixed(1)} dB`"
                     @input="b.gainDb = Number(($event.target as HTMLInputElement).value)"
                   >
                 </div>
@@ -844,20 +871,34 @@ watch([eqCurve, dbRange, canvasRef], scheduleDraw)
             <div class="text-sm text-dimmed mb-1">
               Nom du profil
             </div>
-            <UInput v-model="profil.name" class="w-full" />
+            <UInput
+              v-model="profil.name"
+              class="w-full"
+              aria-label="Nom du profil"
+            />
           </div>
           <div class="flex gap-3">
             <div class="flex-1">
               <div class="text-sm text-dimmed mb-1">
                 Layout
               </div>
-              <USelect v-model="profil.config" :items="LAYOUTS" class="w-full" />
+              <USelect
+                v-model="profil.config"
+                :items="LAYOUTS"
+                class="w-full"
+                aria-label="Layout"
+              />
             </div>
             <div class="flex-1">
               <div class="text-sm text-dimmed mb-1">
                 Fréquence
               </div>
-              <USelect v-model="profil.rate" :items="RATES" class="w-full" />
+              <USelect
+                v-model="profil.rate"
+                :items="RATES"
+                class="w-full"
+                aria-label="Fréquence"
+              />
             </div>
           </div>
           <div>

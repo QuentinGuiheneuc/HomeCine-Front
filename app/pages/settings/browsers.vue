@@ -10,6 +10,8 @@ import {
 } from '@/src/api/admin'
 import type { BrowserSession, BrowserLog } from '@/src/api/admin'
 
+useHead({ title: 'Paramètres : navigateurs' })
+
 const UBadge  = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 
@@ -332,6 +334,7 @@ onMounted(() => {
             type="datetime-local"
             icon="i-lucide-calendar"
             class="w-full sm:w-56"
+            aria-label="Avant cette date"
             @keyup.enter="loadGlobalLogs"
           />
         </div>

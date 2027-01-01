@@ -108,7 +108,14 @@ useIntersectionObserver(sentinel, ([entry]) => {
           </p>
           <div class="mt-3 flex items-center gap-2">
             <UButton icon="i-lucide-play" size="sm" @click="playAlbumFrom(0)">Lire</UButton>
-            <UButton icon="i-lucide-shuffle" size="sm" variant="ghost" color="neutral" @click="playAlbumFrom(0)" />
+            <UButton
+              icon="i-lucide-shuffle"
+              size="sm"
+              variant="ghost"
+              color="neutral"
+              aria-label="Lire en aléatoire"
+              @click="playAlbumFrom(0)"
+            />
           </div>
         </div>
       </div>
@@ -134,14 +141,15 @@ useIntersectionObserver(sentinel, ([entry]) => {
         @dblclick="$emit('play-track', t.uri)"
       >
         <div class="flex items-center justify-center">
-          <UIcon v-if="isNowPlaying(t, props.currentKey)" name="i-lucide-audio-lines" class="size-4 text-primary animate-pulse group-hover:hidden" />
-          <span v-else class="text-xs tabular-nums text-dimmed group-hover:hidden">{{ t.track_number }}</span>
+          <UIcon v-if="isNowPlaying(t, props.currentKey)" name="i-lucide-audio-lines" class="size-4 text-primary animate-pulse group-hover:hidden group-focus-within:hidden" />
+          <span v-else class="text-xs tabular-nums text-dimmed group-hover:hidden group-focus-within:hidden">{{ t.track_number }}</span>
           <UButton
             icon="i-lucide-play"
             variant="ghost"
             color="neutral"
             size="xs"
-            class="hidden group-hover:flex"
+            class="sr-only group-hover:not-sr-only group-focus-within:not-sr-only"
+            :aria-label="`Lire ${t.name}`"
             @click.stop="$emit('play-track', t.uri)"
           />
         </div>

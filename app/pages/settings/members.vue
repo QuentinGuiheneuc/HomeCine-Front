@@ -10,6 +10,8 @@ import {
   type Droit, type DroitInfo, type JetonLongueDuree, type LibrairieInfo
 } from '@/src/api/admin'
 
+useHead({ title: 'Paramètres : membres' })
+
 definePageMeta({ middleware: 'admin' })
 
 const UBadge = resolveComponent('UBadge')
@@ -923,6 +925,7 @@ const columns = [
               :model-value="haFait.jeton?.token"
               readonly
               class="flex-1 font-mono"
+              aria-label="Jeton"
             />
             <UButton
               :label="copie ? 'Copié' : 'Copier'"

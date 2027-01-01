@@ -69,11 +69,17 @@ function moveFile(i: number, dir: -1 | 1) {
       </div>
       <div class="flex items-center gap-3 pt-6">
         <label class="text-sm text-dimmed">Repeat</label>
-        <USwitch v-model="localCfg.repeat" />
+        <USwitch
+          v-model="localCfg.repeat"
+          aria-label="Repeat"
+        />
       </div>
       <div class="flex items-center gap-3 pt-6">
         <label class="text-sm text-dimmed">Shuffle</label>
-        <USwitch v-model="localCfg.shuffle" />
+        <USwitch
+          v-model="localCfg.shuffle"
+          aria-label="Shuffle"
+        />
       </div>
     </div>
 
@@ -112,7 +118,12 @@ function moveFile(i: number, dir: -1 | 1) {
     <!-- Transport -->
     <div>
       <label class="text-sm text-dimmed">Type Stream</label>
-      <USelect v-model="localCfg.typeStream" :items="streamTypeItems" class="mt-1" />
+      <USelect
+        v-model="localCfg.typeStream"
+        :items="streamTypeItems"
+        class="mt-1"
+        aria-label="Type Stream"
+      />
     </div>
 
     <StreamOutFifoConfig v-if="localCfg.typeStream === 'StreamOutFifo'" v-model="localCfg.StreamOutFifo" />

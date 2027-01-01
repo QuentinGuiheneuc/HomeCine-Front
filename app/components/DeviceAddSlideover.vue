@@ -435,7 +435,14 @@ const DeviceAddSlideoverToggle = () => {
   >
     <template #header>
       <div class="flex items-center justify-between gap-3 px-4 py-3 ">
-        <UButton size="xs" color="neutral" variant="ghost" icon="material-symbols:arrow-back-rounded" @click="DeviceAddSlideoverToggle"></UButton>
+        <UButton
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          icon="material-symbols:arrow-back-rounded"
+          aria-label="Retour"
+          @click="DeviceAddSlideoverToggle"
+        ></UButton>
         <div>
           <div class="font-medium text-sm">Découverte devices</div>
           <div class="text-[11px] text-dimmed">

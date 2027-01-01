@@ -317,11 +317,13 @@ onMounted(() => {
             />
             <UButton
               variant="ghost" color="neutral" icon="i-lucide-skip-back" size="sm" square
+              aria-label="Piste précédente"
               :disabled="!activeLecteur?.alive"
               @click="prev"
             />
             <UButton
               size="xl" square class="rounded-full h-12 w-12 justify-center items-center"
+              :aria-label="enAttente ? 'Chargement' : !activeLecteur?.paused ? 'Pause' : 'Lecture'"
               :disabled="!activeLecteur?.alive || enAttente"
               @click="togglePlay"
             >
@@ -333,6 +335,7 @@ onMounted(() => {
             </UButton>
             <UButton
               variant="ghost" color="neutral" icon="i-lucide-skip-forward" size="sm" square
+              aria-label="Piste suivante"
               :disabled="!activeLecteur?.alive"
               @click="next"
             />
@@ -340,6 +343,7 @@ onMounted(() => {
               :color="repeat !== 'off' ? 'primary' : 'neutral'" variant="ghost"
               :icon="repeat === 'track' ? 'i-lucide-repeat-1' : 'i-lucide-repeat'"
               size="sm" square
+              :aria-label="repeat === 'track' ? 'Boucle : titre' : repeat === 'context' ? 'Boucle : liste' : 'Boucle éteinte'"
               :disabled="!canRepeat"
               @click="cycleRepeat"
             />
@@ -350,6 +354,8 @@ onMounted(() => {
             <div class="flex-1">
               <input
                 type="range" min="0" :max="duration" :value="positionMs"
+                aria-label="Position"
+                :aria-valuetext="`${toTime(positionMs)} sur ${toTime(duration)}`"
                 class="w-full accent-current h-1.5 range-primary-0"
                 @input="onSeek(($event.target as HTMLInputElement).valueAsNumber)"
               />
@@ -360,9 +366,18 @@ onMounted(() => {
 
         <!-- RIGHT : queue + type + volume -->
         <div class="col-span-3 flex items-center justify-end gap-2">
-          <UButton variant="ghost" color="neutral" icon="i-lucide-list-music" size="lg" square @click="isQueueSlideoverOpen = true" />
           <UButton
             variant="ghost"
+            color="neutral"
+            icon="i-lucide-list-music"
+            size="lg"
+            square
+            aria-label="File d'attente"
+            @click="isQueueSlideoverOpen = true"
+          />
+          <UButton
+            variant="ghost"
+            aria-label="Choisir le lecteur"
             :color="activeLecteur ? 'primary' : 'neutral'"
             :icon="iconForType(activeLecteur?.device_type ?? activeLecteur?.type ?? '')"
             size="lg" square
@@ -373,12 +388,15 @@ onMounted(() => {
             <UButton
               variant="ghost" color="neutral"
               :icon="volumeIcon"
+              :aria-label="isMuted ? 'Rétablir le son' : 'Couper le son'"
               size="lg" square
               :disabled="!activeLecteur?.alive"
               @click="toggleMute"
             />
             <input
               type="range" min="0" max="100" :value="volume"
+              aria-label="Volume"
+              :aria-valuetext="`${volume} %`"
               :disabled="!activeLecteur?.alive"
               class="w-24 xl:w-32 accent-current h-2 range-primary-0"
               @input="setVolume(($event.target as HTMLInputElement).valueAsNumber)"
@@ -398,11 +416,20 @@ onMounted(() => {
           <MarqueeText class="text-xs text-dimmed" :text="qualityShort ? `${artists || '—'} · ${qualityShort}` : (artists || '—')" />
         </div>
         <div class="flex items-center gap-1 shrink-0">
-          <UButton variant="ghost" color="neutral" icon="i-lucide-skip-back"    size="sm" square @click="prev" />
+          <UButton
+            variant="ghost"
+            color="neutral"
+            icon="i-lucide-skip-back"
+            size="sm"
+            square
+            aria-label="Piste précédente"
+            @click="prev"
+          />
           <UButton
             size="lg"
             square
             class="rounded-full h-11 w-11 justify-center items-center"
+            :aria-label="enAttente ? 'Chargement' : isPlaying ? 'Pause' : 'Lecture'"
             :disabled="enAttente"
             @click="togglePlay"
           >
@@ -412,11 +439,21 @@ onMounted(() => {
               :class="{ 'animate-spin': enAttente }"
             />
           </UButton>
-          <UButton variant="ghost" color="neutral" icon="i-lucide-skip-forward" size="sm" square @click="next" />
+          <UButton
+            variant="ghost"
+            color="neutral"
+            icon="i-lucide-skip-forward"
+            size="sm"
+            square
+            aria-label="Piste suivante"
+            @click="next"
+          />
         </div>
       </div>
       <input
         type="range" min="0" :max="duration" :value="positionMs"
+        aria-label="Position"
+        :aria-valuetext="`${toTime(positionMs)} sur ${toTime(duration)}`"
         class="w-full accent-current h-1 range-primary-0 mt-2"
         @input="onSeek(($event.target as HTMLInputElement).valueAsNumber)"
       />

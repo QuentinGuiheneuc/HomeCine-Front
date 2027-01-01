@@ -387,7 +387,16 @@ onMounted(async () => {
                 </p>
                 <p class="text-xs text-dimmed truncate">{{ t.artists?.join(', ') }}</p>
               </div>
-              <UButton icon="i-lucide-play" size="xs" color="primary" variant="solid" square class="shrink-0" @click="emit('play-track', t)" />
+              <UButton
+                icon="i-lucide-play"
+                size="xs"
+                color="primary"
+                variant="solid"
+                square
+                class="shrink-0"
+                :aria-label="`Lire ${t.title}`"
+                @click="emit('play-track', t)"
+              />
               <UButton v-if="isYoutube(t)" icon="i-lucide-download" size="xs" color="neutral" variant="soft" square class="shrink-0" title="Télécharger" @click="emit('download-track', t)" />
               <UButton :icon="t.like ? 'mdi:heart' : 'mdi:heart-outline'" size="xs" :color="t.like ? 'primary' : 'neutral'" variant="soft" square class="shrink-0" :title="t.like ? 'Retirer des aimés' : 'Aimer'" @click="emit('save-track', t)" />
               <UButton icon="i-lucide-list-plus" size="xs" color="neutral" variant="soft" square class="shrink-0" title="Ajouter à la file" @click="emit('enqueue-track', t)" />
@@ -407,11 +416,19 @@ onMounted(async () => {
         <section v-if="filteredResults.albums?.length">
           <h2 class="text-lg font-bold mb-3">Albums</h2>
           <HScroll>
-            <div v-for="a in filteredResults.albums" :key="a.id" class="group shrink-0 w-28 sm:w-36 cursor-pointer" @click="emit('select-album', a)">
+            <div v-for="a in filteredResults.albums" :key="a.id" v-clavier class="group shrink-0 w-28 sm:w-36 cursor-pointer" @click="emit('select-album', a)">
               <div class="relative rounded-md overflow-hidden mb-2 h-28 w-28 sm:h-36 sm:w-36 bg-elevated">
                 <img v-if="cover(a)" :src="cover(a)" class="h-full w-full object-cover" alt="" />
                 <div v-else class="h-full w-full flex items-center justify-center"><UIcon name="i-lucide-disc-3" class="size-8 text-dimmed" /></div>
-                <UButton icon="i-lucide-play" size="sm" color="primary" square class="absolute bottom-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg" @click.stop="playCtx(a, 'album')" />
+                <UButton
+                  icon="i-lucide-play"
+                  size="sm"
+                  color="primary"
+                  square
+                  class="absolute bottom-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+                  :aria-label="`Lire ${a.name}`"
+                  @click.stop="playCtx(a, 'album')"
+                />
               </div>
               <p class="text-xs font-semibold truncate">{{ a.name }}</p>
               <p class="text-xs text-dimmed truncate">{{ a.artists?.join(', ') }}</p>
@@ -430,12 +447,20 @@ onMounted(async () => {
         <section v-if="filteredResults.artists?.length">
           <h2 class="text-lg font-bold mb-3">Artistes</h2>
           <HScroll>
-            <div v-for="ar in filteredResults.artists" :key="ar.id" class="group shrink-0 w-28 sm:w-36 cursor-pointer text-center" @click="emit('select-artist', ar)">
+            <div v-for="ar in filteredResults.artists" :key="ar.id" v-clavier class="group shrink-0 w-28 sm:w-36 cursor-pointer text-center" @click="emit('select-artist', ar)">
               <div class="relative h-28 w-28 sm:h-36 sm:w-36 rounded-full overflow-hidden mb-2 mx-auto bg-elevated">
                 <img v-if="cover(ar)" :src="cover(ar)" class="h-full w-full object-cover" alt="" />
                 <div v-else class="h-full w-full flex items-center justify-center"><UIcon name="i-lucide-user-round" class="size-7 text-dimmed" /></div>
                 <UButton icon="i-lucide-user-plus" size="sm" color="neutral" square class="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg" title="Suivre" @click.stop="emit('follow-artist', ar)" />
-                <UButton icon="i-lucide-play" size="sm" color="primary" square class="absolute bottom-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg" @click.stop="playCtx(ar, 'artist')" />
+                <UButton
+                  icon="i-lucide-play"
+                  size="sm"
+                  color="primary"
+                  square
+                  class="absolute bottom-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+                  :aria-label="`Lire ${ar.name}`"
+                  @click.stop="playCtx(ar, 'artist')"
+                />
               </div>
               <p class="text-xs font-semibold truncate">{{ ar.name }}</p>
             </div>
@@ -461,11 +486,19 @@ onMounted(async () => {
               </div>
               <p class="text-xs font-semibold truncate">Importer</p>
             </button>
-            <div v-for="p in filteredResults.playlists" :key="p.id" class="group shrink-0 w-28 sm:w-36 cursor-pointer" @click="emit('select-playlist', p)">
+            <div v-for="p in filteredResults.playlists" :key="p.id" v-clavier class="group shrink-0 w-28 sm:w-36 cursor-pointer" @click="emit('select-playlist', p)">
               <div class="relative rounded-md overflow-hidden mb-2 h-28 w-28 sm:h-36 sm:w-36 bg-elevated">
                 <img v-if="cover(p)" :src="cover(p)" class="h-full w-full object-cover" alt="" />
                 <div v-else class="h-full w-full flex items-center justify-center"><UIcon name="i-lucide-list-music" class="size-8 text-dimmed" /></div>
-                <UButton icon="i-lucide-play" size="sm" color="primary" square class="absolute bottom-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg" @click.stop="playCtx(p, 'playlist')" />
+                <UButton
+                  icon="i-lucide-play"
+                  size="sm"
+                  color="primary"
+                  square
+                  class="absolute bottom-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+                  :aria-label="`Lire ${p.name}`"
+                  @click.stop="playCtx(p, 'playlist')"
+                />
               </div>
               <p class="text-xs font-semibold truncate">{{ p.name }}</p>
               <p class="text-xs text-dimmed truncate">{{ p.source }}</p>
@@ -528,11 +561,19 @@ onMounted(async () => {
               >{{ expanded[s.key] ? 'Voir moins' : 'Voir plus' }}</UButton>
             </div>
             <component :is="expanded[s.key] ? 'div' : HScroll" :class="expanded[s.key] ? ['flex flex-wrap gap-3', s.round && 'justify-items-center'] : ''">
-              <div v-for="x in s.items" :key="x.source + resolveId(x)" class="group shrink-0 w-28 cursor-pointer" :class="s.round && 'text-center'" @click="s.select(x)">
+              <div v-for="x in s.items" :key="x.source + resolveId(x)" v-clavier class="group shrink-0 w-28 cursor-pointer" :class="s.round && 'text-center'" @click="s.select(x)">
                 <div class="relative h-28 w-28 overflow-hidden mb-2 bg-elevated" :class="s.round ? 'rounded-full mx-auto' : 'rounded-md'">
                   <img v-if="cover(x)" :src="cover(x)" class="h-full w-full object-cover" alt="" loading="lazy" />
                   <div v-else class="h-full w-full flex items-center justify-center"><UIcon :name="s.icon" class="size-8 text-dimmed" /></div>
-                  <UButton icon="i-lucide-play" size="sm" color="primary" square class="absolute bottom-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg" @click.stop="playCtx(x, s.type)" />
+                  <UButton
+                    icon="i-lucide-play"
+                    size="sm"
+                    color="primary"
+                    square
+                    class="absolute bottom-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+                    :aria-label="`Lire ${x.name}`"
+                    @click.stop="playCtx(x, s.type)"
+                  />
                 </div>
                 <p class="text-sm font-semibold truncate">{{ x.name }}</p>
               </div>
@@ -559,14 +600,14 @@ onMounted(async () => {
           </div>
           <component :is="expanded.folders ? 'div' : HScroll" :class="expanded.folders ? 'flex flex-wrap gap-3' : ''">
             <!-- Entrée « Tous les titres » -->
-            <div class="group shrink-0 w-28 cursor-pointer" @click="emit('open-trackliste')">
+            <div v-clavier class="group shrink-0 w-28 cursor-pointer" @click="emit('open-trackliste')">
               <div class="relative h-28 w-28 rounded-md overflow-hidden mb-2 bg-primary/15 flex items-center justify-center">
                 <UIcon name="i-lucide-music-4" class="size-8 text-primary" />
               </div>
               <p class="text-sm font-semibold truncate">Tous les titres</p>
             </div>
             <!-- Dossiers -->
-            <div v-for="f in folders" :key="(f.source ?? '') + f.id" class="group shrink-0 w-28 cursor-pointer" @click="emit('select-category', f)">
+            <div v-for="f in folders" :key="(f.source ?? '') + f.id" v-clavier class="group shrink-0 w-28 cursor-pointer" @click="emit('select-category', f)">
               <div class="relative h-28 w-28 rounded-md overflow-hidden mb-2 bg-elevated">
                 <img v-if="cover(f)" :src="cover(f)" class="h-full w-full object-cover" alt="" loading="lazy" />
                 <div v-else class="h-full w-full flex items-center justify-center"><UIcon name="i-lucide-folder" class="size-8 text-dimmed" /></div>
@@ -589,14 +630,14 @@ onMounted(async () => {
           </div>
           <component :is="expanded.categories ? 'div' : HScroll" :class="expanded.categories ? 'flex flex-wrap gap-3' : ''">
             <!-- Entrée « Tous » -->
-            <div class="group shrink-0 w-28 cursor-pointer" @click="emit('open-trackliste')">
+            <div v-clavier class="group shrink-0 w-28 cursor-pointer" @click="emit('open-trackliste')">
               <div class="relative h-28 w-28 rounded-md overflow-hidden mb-2 bg-primary/15 flex items-center justify-center">
                 <UIcon name="i-lucide-music-4" class="size-8 text-primary" />
               </div>
               <p class="text-sm font-semibold truncate">Tous</p>
             </div>
             <!-- Genres -->
-            <div v-for="g in genreChips" :key="g.id" class="group shrink-0 w-28 cursor-pointer" @click="emit('select-genre', g)">
+            <div v-for="g in genreChips" :key="g.id" v-clavier class="group shrink-0 w-28 cursor-pointer" @click="emit('select-genre', g)">
               <div class="relative h-28 w-28 rounded-md overflow-hidden mb-2 bg-elevated">
                 <img v-if="cover(g)" :src="cover(g)" class="h-full w-full object-cover" alt="" loading="lazy" />
                 <div v-else class="h-full w-full flex items-center justify-center"><UIcon name="i-lucide-tag" class="size-8 text-dimmed" /></div>

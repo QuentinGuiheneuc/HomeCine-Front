@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fr } from '@nuxt/ui/locale'
 // import { setCookie } from '@/utils/cookies'
 
 const colorMode = useColorMode()
@@ -15,8 +16,10 @@ useHead({
     { rel: 'icon', href: '/favicon.ico' }
   ],
   htmlAttrs: {
-    lang: 'en'
-  }
+    lang: 'fr'
+  },
+  // chaque page donne son titre (useHead) : le lecteur d'écran l'annonce
+  titleTemplate: (t?: string) => t ? `${t} · HomeCine` : 'HomeCine'
 })
 // onMounted(() => {
 //   setCookie('TOKEN', '')
@@ -26,7 +29,6 @@ const title = 'HomeCine - Dashboard'
 const description = 'HomeCine est un projet de serveur de streaming audio personnel, conçu pour offrir une expérience d’écoute de haute qualité et personnalisée. Avec HomeCine, vous pouvez diffuser votre musique préférée depuis n’importe où, tout en bénéficiant d’une interface conviviale et de fonctionnalités avancées pour gérer votre bibliothèque musicale.'
 
 useSeoMeta({
-  title,
   description,
   ogTitle: title,
   ogDescription: description,
@@ -37,7 +39,7 @@ useSeoMeta({
 </script>
 
 <template>
-  <UApp>
+  <UApp :locale="fr">
     <NuxtLoadingIndicator />
 
     <NuxtLayout>

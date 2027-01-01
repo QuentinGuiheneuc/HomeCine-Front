@@ -12,6 +12,8 @@ import {
   type OtaDepot, type OtaClient, type OtaEtape, type OtaOption, type OtaInstallSuivi
 } from '@/src/api/ota'
 
+useHead({ title: 'Paramètres : mise à jour' })
+
 definePageMeta({ middleware: 'admin', droit: 'maj' })
 
 const toast   = useToast()
@@ -642,6 +644,7 @@ onUnmounted(() => {
                 variant="soft"
                 class="font-mono min-w-28"
                 :loading="busy === `br:${r.id}`"
+                :aria-label="`Branche de ${r.nom}`"
                 @update:open="(o: boolean) => o && loadBranches(r)"
                 @update:model-value="(b: string) => onBranch(r, b)"
               />
@@ -692,7 +695,12 @@ onUnmounted(() => {
           />
           <div v-if="r.id != null" class="flex items-center gap-2 shrink-0">
             <span class="text-xs text-dimmed hidden sm:inline">Suivi</span>
-            <USwitch :model-value="!!r.enabled" :disabled="busy === `en:${r.id}`" @update:model-value="(v) => onToggle(r, v)" />
+            <USwitch
+              :model-value="!!r.enabled"
+              :disabled="busy === `en:${r.id}`"
+              :aria-label="`Suivi de ${r.nom}`"
+              @update:model-value="(v) => onToggle(r, v)"
+            />
           </div>
 
           <UDropdownMenu
@@ -704,7 +712,14 @@ onUnmounted(() => {
               { label: 'Retirer du suivi',  icon: 'i-lucide-trash-2',    onSelect: () => onDelete(r) }
             ]]"
           >
-            <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" square :loading="busy === `inst:${r.id}` || busy === `del:${r.id}` || busy === `pull:${r.id}`" />
+            <UButton
+              icon="i-lucide-ellipsis-vertical"
+              color="neutral"
+              variant="ghost"
+              square
+              :loading="busy === `inst:${r.id}` || busy === `del:${r.id}` || busy === `pull:${r.id}`"
+              aria-label="Actions"
+            />
           </UDropdownMenu>
         </div>
       </UPageCard>
@@ -949,7 +964,13 @@ onUnmounted(() => {
     <UModal v-model:open="outOpen" :title="`Sortie — ${outTitle}`">
       <template #content>
         <div class="p-5 space-y-3">
-          <UTextarea :model-value="outText" :rows="16" readonly class="w-full font-mono text-xs" />
+          <UTextarea
+            :model-value="outText"
+            :rows="16"
+            readonly
+            class="w-full font-mono text-xs"
+            aria-label="Sortie"
+          />
           <div class="flex justify-end border-t border-default pt-3">
             <UButton label="Fermer" color="neutral" variant="soft" @click="outOpen = false" />
           </div>

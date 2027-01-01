@@ -28,7 +28,11 @@ const localValue = computed({
 
     <div>
       <label class="text-sm text-dimmed">Output device index</label>
-      <UInput v-model.number="localValue.output_device_index" type="number" />
+      <UInput
+        v-model.number="localValue.output_device_index"
+        type="number"
+        aria-label="Output device index"
+      />
     </div>
 
     <div class="md:col-span-2">

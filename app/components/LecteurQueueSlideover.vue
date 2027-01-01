@@ -191,6 +191,7 @@ function clearQueue() {
             <!-- Overlay play au hover -->
             <button
               class="absolute inset-0 rounded bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+              :aria-label="`Lire ${item.title ?? ''}`"
               @click="playItem(item)"
             >
               <UIcon name="i-lucide-play" class="w-4 h-4 text-white" />
@@ -226,9 +227,33 @@ function clearQueue() {
           <!-- Actions file (au survol) — FilePlayer / YouTube / Deezer uniquement -->
           <div v-if="canManageQueue" class="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
             <UButton v-if="canDownload" size="2xs" variant="ghost" color="neutral" icon="i-lucide-download" title="Télécharger" @click="downloadItem(item)" />
-            <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-chevron-up"   :disabled="index === 0 || busy"               @click="moveAt(index, -1)" />
-            <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-chevron-down" :disabled="index === queue.length - 1 || busy" @click="moveAt(index, 1)" />
-            <UButton size="2xs" variant="ghost" color="error"   icon="i-lucide-trash-2"        :disabled="busy"                              @click="removeAt(index)" />
+            <UButton
+              size="2xs"
+              variant="ghost"
+              color="neutral"
+              icon="i-lucide-chevron-up"
+              aria-label="Monter"
+              :disabled="index === 0 || busy"
+              @click="moveAt(index, -1)"
+            />
+            <UButton
+              size="2xs"
+              variant="ghost"
+              color="neutral"
+              icon="i-lucide-chevron-down"
+              aria-label="Descendre"
+              :disabled="index === queue.length - 1 || busy"
+              @click="moveAt(index, 1)"
+            />
+            <UButton
+              size="2xs"
+              variant="ghost"
+              color="error"
+              icon="i-lucide-trash-2"
+              aria-label="Retirer de la file"
+              :disabled="busy"
+              @click="removeAt(index)"
+            />
           </div>
         </div>
 

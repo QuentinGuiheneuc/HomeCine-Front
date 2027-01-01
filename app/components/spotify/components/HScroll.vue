@@ -71,6 +71,7 @@ onBeforeUnmount(() => {
     <!-- Flèche gauche -->
     <button
       v-show="canLeft"
+      aria-label="Défiler vers la gauche"
       class="hidden md:flex absolute left-0 top-1/2 -translate-y-1/2 z-10 h-9 w-9 rounded-full bg-elevated shadow-lg items-center justify-center hover:scale-105 transition-transform"
       @click="scrollByDir(-1)"
     >
@@ -85,6 +86,7 @@ onBeforeUnmount(() => {
     <!-- Flèche droite -->
     <button
       v-show="canRight"
+      aria-label="Défiler vers la droite"
       class="hidden md:flex absolute right-0 top-1/2 -translate-y-1/2 z-10 h-9 w-9 rounded-full bg-elevated shadow-lg items-center justify-center hover:scale-105 transition-transform"
       @click="scrollByDir(1)"
     >

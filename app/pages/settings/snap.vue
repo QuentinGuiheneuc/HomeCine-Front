@@ -1,4 +1,6 @@
 <script setup lang="ts">
+useHead({ title: 'Paramètres : Snap' })
+
 /* =======================
    Types
 ======================= */
@@ -388,20 +390,40 @@ const problems = computed(() => {
             <UInput v-model.number="(cfg.server.port)" type="number" min="1" max="65535" placeholder="1780" class="mt-2" />
           </div>
           <div class="flex items-center gap-3">
-            <USwitch v-model="(cfg.server.autostart)" />
+            <USwitch
+              v-model="(cfg.server.autostart)"
+              aria-label="Autostart"
+            />
             <span class="text-sm">Autostart</span>
           </div>
           <div class="flex items-center gap-3">
-            <USwitch v-model="(cfg.server.autoreconnect)" />
+            <USwitch
+              v-model="(cfg.server.autoreconnect)"
+              aria-label="Auto-reconnect"
+            />
             <span class="text-sm">Auto-reconnect</span>
           </div>
           <div>
             <label class="text-sm text-dimmed">Buffer (ms)</label>
-            <UInput v-model.number="(cfg.server.bufferMs)" type="number" min="100" step="50" class="mt-2" />
+            <UInput
+              v-model.number="(cfg.server.bufferMs)"
+              type="number"
+              min="100"
+              step="50"
+              class="mt-2"
+              aria-label="Buffer (ms)"
+            />
           </div>
           <div>
             <label class="text-sm text-dimmed">Seuil resync (ms)</label>
-            <UInput v-model.number="(cfg.server.resyncThresholdMs)" type="number" min="0" step="10" class="mt-2" />
+            <UInput
+              v-model.number="(cfg.server.resyncThresholdMs)"
+              type="number"
+              min="0"
+              step="10"
+              class="mt-2"
+              aria-label="Seuil resync (ms)"
+            />
           </div>
           <div>
             <label class="text-sm text-dimmed">QoS / Niceness (hint)</label>
@@ -410,7 +432,10 @@ const problems = computed(() => {
 
           <div class="flex items-center justify-between pt-2">
             <div class="flex items-center gap-2">
-              <USwitch v-model="(cfg.enabled)" />
+              <USwitch
+                v-model="(cfg.enabled)"
+                aria-label="Activer la config Snapcast"
+              />
               <span class="text-sm">Activer la config Snapcast</span>
             </div>
             <UBadge v-if="problems.length" color="red" variant="subtle">{{ problems.length }} problème(s)</UBadge>
@@ -425,7 +450,13 @@ const problems = computed(() => {
             <div class="flex items-center gap-2">
               <UIcon name="i-lucide-waveform" />
               <UInput v-model="(s.name)" placeholder="Nom du flux" class="flex-1" />
-              <UButton color="red" variant="ghost" icon="i-lucide-trash-2" @click="removeStream(s.id)" />
+              <UButton
+                color="red"
+                variant="ghost"
+                icon="i-lucide-trash-2"
+                :aria-label="`Supprimer le flux ${s.name}`"
+                @click="removeStream(s.id)"
+              />
             </div>
 
             <div>
@@ -434,7 +465,12 @@ const problems = computed(() => {
             </div>
             <div>
               <label class="text-sm text-dimmed">Type</label>
-              <USelectMenu v-model="(s.type)" :options="streamTypeOptions" class="mt-2" />
+              <USelectMenu
+                v-model="(s.type)"
+                :options="streamTypeOptions"
+                class="mt-2"
+                aria-label="Type"
+              />
             </div>
             <div>
               <label class="text-sm text-dimmed">Codec</label>
@@ -461,7 +497,10 @@ const problems = computed(() => {
 
             <div class="flex items-center gap-4">
               <div class="flex items-center gap-2">
-                <USwitch v-model="(s.startMuted)" />
+                <USwitch
+                  v-model="(s.startMuted)"
+                  aria-label="Démarrer muet"
+                />
                 <span class="text-sm">Démarrer muet</span>
               </div>
               <div class="w-40">
@@ -484,7 +523,13 @@ const problems = computed(() => {
             <div class="flex items-center gap-2">
               <UIcon name="i-lucide-users" />
               <UInput v-model="(g.name)" placeholder="Nom du groupe" class="flex-1" />
-              <UButton color="red" variant="ghost" icon="i-lucide-trash-2" @click="removeGroup(g.id)" />
+              <UButton
+                color="red"
+                variant="ghost"
+                icon="i-lucide-trash-2"
+                :aria-label="`Supprimer le groupe ${g.name}`"
+                @click="removeGroup(g.id)"
+              />
             </div>
 
             <div>
@@ -513,10 +558,19 @@ const problems = computed(() => {
                 <UInput v-model.number="(c.latencyMs)" type="number" min="0" step="10" placeholder="latence (ms)" />
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
-                    <USwitch v-model="(c.muted)" />
+                    <USwitch
+                      v-model="(c.muted)"
+                      aria-label="Mute"
+                    />
                     <span class="text-sm">Mute</span>
                   </div>
-                  <UButton color="red" variant="ghost" icon="i-lucide-x" @click="removeClient(g, c.id)" />
+                  <UButton
+                    color="red"
+                    variant="ghost"
+                    icon="i-lucide-x"
+                    aria-label="Retirer le client"
+                    @click="removeClient(g, c.id)"
+                  />
                 </div>
               </div>
 

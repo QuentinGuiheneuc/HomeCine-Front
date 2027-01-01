@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { breakpointsTailwind } from '@vueuse/core'
 import type { Mail } from '~/types'
 
+useHead({ title: 'Boîte de réception' })
+
 const tabItems = [{
   label: 'All',
   value: 'all'

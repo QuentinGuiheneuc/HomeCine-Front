@@ -85,7 +85,9 @@ function onDelete() {
     <div class="pb-3 shrink-0">
       <div class="flex items-end gap-5">
         <div
+          v-clavier="!!props.editable"
           class="group/cover relative h-24 w-24 sm:h-36 sm:w-36 rounded-md overflow-hidden bg-elevated shrink-0 flex items-center justify-center"
+          :aria-label="props.editable ? 'Changer la pochette' : undefined"
           :class="props.editable ? 'cursor-pointer' : ''"
           @click="props.editable && editCover()"
         >
@@ -98,11 +100,26 @@ function onDelete() {
         <div class="min-w-0 pb-1">
           <p class="text-xs uppercase tracking-widest text-dimmed mb-1">{{ props.eyebrow || 'Pistes' }}</p>
           <div v-if="props.editable && editingName" class="flex items-center">
-            <UInput v-model="nameDraft" autofocus class="max-w-xs" @keyup.enter="saveName" @blur="saveName" />
+            <UInput
+              v-model="nameDraft"
+              autofocus
+              class="max-w-xs"
+              aria-label="Nom"
+              @keyup.enter="saveName"
+              @blur="saveName"
+            />
           </div>
           <div v-else class="flex items-center gap-2">
             <h1 class="text-2xl font-bold leading-tight truncate">{{ props.title || '—' }}</h1>
-            <UButton v-if="props.editable" icon="i-lucide-pencil" size="2xs" variant="ghost" color="neutral" @click="startRename" />
+            <UButton
+              v-if="props.editable"
+              icon="i-lucide-pencil"
+              size="2xs"
+              variant="ghost"
+              color="neutral"
+              aria-label="Renommer"
+              @click="startRename"
+            />
           </div>
           <p class="mt-2 text-xs text-dimmed">{{ props.tracks.length }} titre{{ props.tracks.length !== 1 ? 's' : '' }}</p>
           <div class="mt-3 flex items-center gap-2 flex-wrap">
@@ -133,9 +150,17 @@ function onDelete() {
           @dblclick="jouer(t)"
         >
           <div class="w-5 flex items-center justify-end shrink-0">
-            <UIcon v-if="isNowPlaying(t, props.currentKey)" name="i-lucide-audio-lines" class="size-4 text-primary animate-pulse group-hover:hidden" />
-            <span v-else class="text-xs text-dimmed tabular-nums group-hover:hidden">{{ i + 1 }}</span>
-            <UButton icon="i-lucide-play" size="2xs" variant="ghost" color="neutral" class="hidden group-hover:flex" @click.stop="jouer(t)" />
+            <UIcon v-if="isNowPlaying(t, props.currentKey)" name="i-lucide-audio-lines" class="size-4 text-primary animate-pulse group-hover:hidden group-focus-within:hidden" />
+            <span v-else class="text-xs text-dimmed tabular-nums group-hover:hidden group-focus-within:hidden">{{ i + 1 }}</span>
+            <UButton
+              icon="i-lucide-play"
+              size="2xs"
+              variant="ghost"
+              color="neutral"
+              class="sr-only group-hover:not-sr-only group-focus-within:not-sr-only"
+              :aria-label="`Lire ${t.title}`"
+              @click.stop="jouer(t)"
+            />
           </div>
           <img v-if="coverOf(t)" :src="coverOf(t)!" class="h-9 w-9 rounded object-cover shrink-0" alt="" />
           <div v-else class="h-9 w-9 rounded bg-elevated flex items-center justify-center shrink-0"><UIcon name="i-lucide-music" class="size-4 text-dimmed" /></div>

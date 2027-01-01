@@ -111,9 +111,24 @@ async function saveName() {
           <p class="text-xs uppercase tracking-widest text-dimmed mb-1">{{ (playlist as any)?.kind === 'album' ? 'Mon album' : 'Ma playlist' }}</p>
           <div v-if="!editingName" class="flex items-center gap-2">
             <h1 class="text-2xl font-bold leading-tight truncate">{{ playlist?.name || '—' }}</h1>
-            <UButton icon="i-lucide-pencil" size="2xs" variant="ghost" color="neutral" @click="startRename" />
+            <UButton
+              icon="i-lucide-pencil"
+              size="2xs"
+              variant="ghost"
+              color="neutral"
+              aria-label="Renommer"
+              @click="startRename"
+            />
           </div>
-          <UInput v-else v-model="nameDraft" autofocus class="max-w-xs" @keyup.enter="saveName" @blur="saveName" />
+          <UInput
+            v-else
+            v-model="nameDraft"
+            autofocus
+            class="max-w-xs"
+            aria-label="Nom de la playlist"
+            @keyup.enter="saveName"
+            @blur="saveName"
+          />
           <p class="mt-2 text-xs text-dimmed">{{ tracks.length }} titre{{ tracks.length !== 1 ? 's' : '' }}</p>
           <div class="mt-3 flex items-center gap-2">
             <UButton icon="i-lucide-play" size="sm" :disabled="!tracks.length" @click="play('replace')">Lire</UButton>
@@ -141,9 +156,17 @@ async function saveName() {
           @dblclick="emit('play-track', t)"
         >
           <div class="w-5 flex items-center justify-end shrink-0">
-            <UIcon v-if="isNowPlaying(t, props.currentKey)" name="i-lucide-audio-lines" class="size-4 text-primary animate-pulse group-hover:hidden" />
-            <span v-else class="text-xs text-dimmed tabular-nums group-hover:hidden">{{ i + 1 }}</span>
-            <UButton icon="i-lucide-play" size="2xs" variant="ghost" color="neutral" class="hidden group-hover:flex" @click.stop="emit('play-track', t)" />
+            <UIcon v-if="isNowPlaying(t, props.currentKey)" name="i-lucide-audio-lines" class="size-4 text-primary animate-pulse group-hover:hidden group-focus-within:hidden" />
+            <span v-else class="text-xs text-dimmed tabular-nums group-hover:hidden group-focus-within:hidden">{{ i + 1 }}</span>
+            <UButton
+              icon="i-lucide-play"
+              size="2xs"
+              variant="ghost"
+              color="neutral"
+              class="sr-only group-hover:not-sr-only group-focus-within:not-sr-only"
+              :aria-label="`Lire ${t.title}`"
+              @click.stop="emit('play-track', t)"
+            />
           </div>
           <img v-if="cover(t)" :src="cover(t)!" class="h-9 w-9 rounded object-cover shrink-0" alt="" />
           <div v-else class="h-9 w-9 rounded bg-elevated flex items-center justify-center shrink-0"><UIcon name="i-lucide-music" class="size-4 text-dimmed" /></div>
@@ -162,9 +185,32 @@ async function saveName() {
           <span class="text-xs tabular-nums text-dimmed shrink-0">{{ toTime(t.durationMs ?? t.duration_ms, '') }}</span>
           <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
             <UButton v-if="isYoutube(t)" size="2xs" variant="ghost" color="neutral" icon="i-lucide-download" title="Télécharger" @click="emit('download-track', t)" />
-            <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-chevron-up"   :disabled="i === 0"                  @click="move(i, -1)" />
-            <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-chevron-down" :disabled="i === tracks.length - 1" @click="move(i, 1)" />
-            <UButton size="2xs" variant="ghost" color="error"   icon="i-lucide-trash-2"        @click="removeTrack(t, i)" />
+            <UButton
+              size="2xs"
+              variant="ghost"
+              color="neutral"
+              icon="i-lucide-chevron-up"
+              aria-label="Monter"
+              :disabled="i === 0"
+              @click="move(i, -1)"
+            />
+            <UButton
+              size="2xs"
+              variant="ghost"
+              color="neutral"
+              icon="i-lucide-chevron-down"
+              aria-label="Descendre"
+              :disabled="i === tracks.length - 1"
+              @click="move(i, 1)"
+            />
+            <UButton
+              size="2xs"
+              variant="ghost"
+              color="error"
+              icon="i-lucide-trash-2"
+              aria-label="Retirer de la playlist"
+              @click="removeTrack(t, i)"
+            />
           </div>
         </div>
       </div>

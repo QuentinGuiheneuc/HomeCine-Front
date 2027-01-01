@@ -5,6 +5,8 @@ import {
   type SendspinConfig, type SendspinState,
 } from '@/src/api/sendspin'
 
+useHead({ title: 'SendSpin' })
+
 // enregistrer, démarrer, arrêter, effacer : droit `systeme` côté serveur ; la lecture reste à tous
 const { peut } = useCurrentUser()
 const toast   = useToast()

@@ -16,6 +16,8 @@ import FifoSelect from '@/components/lecteur/FifoSelect.vue'
 import { layoutItems, layoutChannels, layoutFor } from '@/utils/channelLayouts'
 import type { Fifo } from '@/src/api/fifo'
 
+useHead({ title: 'Lecteur' })
+
 const toast = useToast()
 const route = useRoute()
 const router = useRouter()
@@ -317,12 +319,20 @@ onMounted(async () => {
 
           <div>
             <label class="text-sm text-dimmed">Type</label>
-            <USelect v-model="lecteur.type" :items="typeItems" class="min-w-[180px]" />
+            <USelect
+              v-model="lecteur.type"
+              :items="typeItems"
+              class="min-w-[180px]"
+              aria-label="Type"
+            />
           </div>
 
           <div class="flex items-center gap-3">
             <label class="text-sm text-dimmed">Auto Start</label>
-            <USwitch v-model="lecteur.isStarting" />
+            <USwitch
+              v-model="lecteur.isStarting"
+              aria-label="Auto Start"
+            />
           </div>
         </div>
       </UPageCard>
@@ -354,6 +364,7 @@ onMounted(async () => {
               v-model="cfg.bitrate"
               :items="typeStreamOptions[lecteur.type]?.bitrateItems ?? []"
               class="min-w-[220px]"
+              aria-label="Bitrate"
             />
           </div>
 
@@ -368,6 +379,7 @@ onMounted(async () => {
               v-model="cfg['device-type']"
               :items="typeStreamOptions[lecteur.type]?.Device_typeItems ?? []"
               class="min-w-[220px]"
+              aria-label="Device type"
             />
           </div>
 
@@ -382,17 +394,26 @@ onMounted(async () => {
               v-model="cfg.frames_per_buffer"
               :items="typeStreamOptions[lecteur.type]?.frames_per_bufferItems ?? []"
               class="min-w-[220px]"
+              aria-label="Frames / buffer"
             />
           </div>
 
           <div>
             <label class="text-sm text-dimmed">Normalisation volume</label>
-            <USwitch v-model="cfg['enable-volume-normalisation']" />
+            <USwitch
+              v-model="cfg['enable-volume-normalisation']"
+              aria-label="Normalisation volume"
+            />
           </div>
 
           <div class="md:col-span-2">
             <label class="text-sm text-dimmed">Type Stream</label>
-            <USelect v-model="cfg.typeStream" :items="streamTypeItems" class="min-w-[220px]" />
+            <USelect
+              v-model="cfg.typeStream"
+              :items="streamTypeItems"
+              class="min-w-[220px]"
+              aria-label="Type Stream"
+            />
           </div>
         </div>
 
@@ -403,7 +424,11 @@ onMounted(async () => {
 
           <div>
             <label class="text-sm text-dimmed">Output device index</label>
-            <UInput v-model.number="cfg.localStream.output_device_index" type="number" />
+            <UInput
+              v-model.number="cfg.localStream.output_device_index"
+              type="number"
+              aria-label="Output device index"
+            />
           </div>
 
           <div class="md:col-span-2">
@@ -436,6 +461,7 @@ onMounted(async () => {
               :value="cfg.StreamOutFifo.channels"
               readonly
               class="w-full flex items-center h-8 px-3 rounded-md border border-accented bg-elevated text-sm font-mono"
+              aria-label="Channels"
             >
           </div>
 
@@ -445,6 +471,7 @@ onMounted(async () => {
               :value="cfg.StreamOutFifo.rate ? `${cfg.StreamOutFifo.rate} Hz` : ''"
               readonly
               class="min-w-[220px] w-full flex items-center h-8 px-3 rounded-md border border-accented bg-elevated text-sm font-mono"
+              aria-label="Rate"
             >
           </div>
 
@@ -454,12 +481,18 @@ onMounted(async () => {
               :value="cfg.StreamOutFifo.bits"
               readonly
               class="w-full flex items-center h-8 px-3 rounded-md border border-accented bg-elevated text-sm font-mono"
+              aria-label="Bits"
             >
           </div>
 
           <div>
             <label class="text-sm text-dimmed">Layout de sortie</label>
-            <USelect v-model="cfg.StreamOutFifo.config" :items="audioConfigItems" class="min-w-[160px] w-full flex items-center h-8 px-3 rounded-md border border-accented bg-elevated text-sm font-mono" />
+            <USelect
+              v-model="cfg.StreamOutFifo.config"
+              :items="audioConfigItems"
+              class="min-w-[160px] w-full flex items-center h-8 px-3 rounded-md border border-accented bg-elevated text-sm font-mono"
+              aria-label="Layout de sortie"
+            />
             <p v-if="layoutMismatch" class="text-[11px] text-warning mt-1">
               {{ cfg.StreamOutFifo.config }} = {{ layoutMismatch }} canaux, le FIFO en a {{ cfg.StreamOutFifo.channels }} : le son sortirait à la mauvaise vitesse.
             </p>
@@ -475,7 +508,11 @@ onMounted(async () => {
               {{ selectedEqId ? `Preset #${selectedEqId} actif` : 'Aucun preset sélectionné' }}
             </p>
           </div>
-          <USwitch v-model="confEqEnabled" @update:model-value="(v) => { if (!v) selectedEqId = null }" />
+          <USwitch
+            v-model="confEqEnabled"
+            aria-label="Égalisation (EQ)"
+            @update:model-value="(v) => { if (!v) selectedEqId = null }"
+          />
         </div>
 
         <!-- Cards presets -->

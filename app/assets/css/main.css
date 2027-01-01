@@ -1,6 +1,11 @@
 @import "tailwindcss" theme(static);
 @import "@nuxt/ui";
 
+/* Boutons révélés au survol (opacity-0 group-hover:opacity-100) : visibles aussi quand le clavier entre dans le groupe */
+.group:focus-within .group-hover\:opacity-100 {
+  opacity: 1;
+}
+
 /* Empêche tout débordement horizontal sur l'ensemble du site */
 html, body {
   overflow-x: hidden;

@@ -209,6 +209,7 @@ function retirer(l: string) {
               :min="0"
               :max="100"
               class="w-20"
+              :aria-label="`${l} : gauche (%)`"
             />
             <span class="text-sm text-dimmed">D</span>
             <UInput
@@ -217,6 +218,7 @@ function retirer(l: string) {
               :min="0"
               :max="100"
               class="w-20"
+              :aria-label="`${l} : droite (%)`"
             />
           </template>
           <template v-else>

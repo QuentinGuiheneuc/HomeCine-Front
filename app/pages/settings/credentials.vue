@@ -22,6 +22,8 @@ import {
 } from '@/src/api/library'
 import { useProtocols, type ProtocolView } from '@/composables/useProtocols'
 
+useHead({ title: 'Paramètres : connexions' })
+
 // ouverte à tous : chacun connecte SON compte et le prête (docs/comptes.md).
 // clés, compte par défaut, comptes des autres, source publique : droit `cles` ; dossiers racines : `bibliotheque` ;
 // services : `systeme` ; tous les tokens Spotify : admin
@@ -562,6 +564,7 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
           <USwitch
             :model-value="isPublic(p.provider)"
             :disabled="publicBusy === p.provider || !peut('cles')"
+            aria-label="Source publique"
             @update:model-value="(v) => togglePublic(p.provider, v)"
           />
         </div>
@@ -687,6 +690,7 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
           <USwitch
             :model-value="!l.masquee"
             :disabled="l.raison === 'coupee' || sourceBusy === l.id"
+            :aria-label="`Afficher ${l.nom}`"
             @update:model-value="(v) => montrerSource(l, v)"
           />
         </div>
@@ -857,9 +861,13 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
             <span class="truncate flex-1 font-mono">{{ r }}</span>
             <UButton
               v-if="peut('bibliotheque')"
-              icon="i-lucide-trash-2" size="2xs" color="error" variant="ghost"
+              icon="i-lucide-trash-2"
+              size="2xs"
+              color="error"
+              variant="ghost"
               :disabled="rootsBusy"
               class="opacity-0 group-hover:opacity-100 transition-opacity"
+              :aria-label="`Retirer le dossier ${r}`"
               @click="onRemoveRoot(r)"
             />
           </div>
@@ -920,6 +928,7 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
           <USwitch
             :model-value="p.enabled"
             :disabled="!p.available || protocolBusy === p.name || !peut('systeme')"
+            aria-label="Activer la source"
             @update:model-value="(v) => toggleProtocol(p, v)"
           />
         </div>
@@ -942,7 +951,12 @@ onMounted(() => { load(); loadRoots(); loadLibrespot() })
 
             <template v-else>
               <div class="flex items-center gap-2">
-                <UInput :model-value="lsAuthUrl" readonly class="flex-1 font-mono text-xs" />
+                <UInput
+                  :model-value="lsAuthUrl"
+                  readonly
+                  class="flex-1 font-mono text-xs"
+                  aria-label="Lien d'autorisation"
+                />
                 <UButton icon="i-lucide-copy" color="neutral" variant="soft" title="Copier" @click="lsCopyAuthUrl" />
               </div>
               <UButton icon="i-lucide-external-link" color="primary" variant="soft" block :to="lsAuthUrl" target="_blank" external>

@@ -10,6 +10,8 @@ import {
 } from '@/src/api/lecteur'
 import LecteurCreateModal from '@/components/lecteur/LecteurCreateModal.vue'
 
+useHead({ title: 'Lecteurs' })
+
 const toast = useToast()
 // créer, modifier, supprimer : droit `lecteurs` côté serveur (403 sinon) ; start/stop restent à tous
 const { peut } = useCurrentUser()

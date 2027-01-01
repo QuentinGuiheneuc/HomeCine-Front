@@ -6,6 +6,8 @@ import { getProviders, type LibraryProvider } from '@/src/api/library'
 import { formatTimeAgo } from '@vueuse/core'
 import http from '@/src/lib/https'
 
+useHead({ title: 'Maison' })
+
 const { isNotificationsSlideoverOpen } = useDashboard()
 const ws = useLecteursWs()
 
@@ -139,7 +141,13 @@ const shortcuts = [
         </template>
         <template #right>
           <UTooltip text="Notifications" :shortcuts="['N']">
-            <UButton color="neutral" variant="ghost" square @click="isNotificationsSlideoverOpen = true">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              square
+              aria-label="Notifications"
+              @click="isNotificationsSlideoverOpen = true"
+            >
               <UChip color="error" inset>
                 <UIcon name="i-lucide-bell" class="size-5 shrink-0" />
               </UChip>
@@ -272,16 +280,33 @@ const shortcuts = [
               <!-- Contrôles -->
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-1">
-                  <UButton icon="i-lucide-skip-back" size="xs" color="neutral" variant="ghost" square @click="ws.prev(l.id)" />
+                  <UButton
+                    icon="i-lucide-skip-back"
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    square
+                    aria-label="Piste précédente"
+                    @click="ws.prev(l.id)"
+                  />
                   <UButton
                     :icon="l.playing ? 'i-lucide-pause' : 'i-lucide-play'"
                     size="sm"
                     color="primary"
                     square
                     :loading="ws.enAttente(l.id)"
+                    :aria-label="l.playing ? 'Pause' : 'Lecture'"
                     @click="ws.togglePlayPause(l.id)"
                   />
-                  <UButton icon="i-lucide-skip-forward" size="xs" color="neutral" variant="ghost" square @click="ws.next(l.id)" />
+                  <UButton
+                    icon="i-lucide-skip-forward"
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    square
+                    aria-label="Piste suivante"
+                    @click="ws.next(l.id)"
+                  />
                 </div>
                 <UBadge :color="l.playing ? 'success' : 'neutral'" variant="subtle" size="xs">
                   {{ l.playing ? 'Lecture' : 'En pause' }}
@@ -319,10 +344,13 @@ const shortcuts = [
                   class="size-4 text-dimmed shrink-0"
                 />
                 <input
-                  type="range" min="0" max="100"
+                  type="range"
+                  min="0"
+                  max="100"
                   :value="deviceVol(d.key, d.level)"
                   :disabled="!d.hasAudio"
                   class="flex-1 accent-current h-1.5 range-primary-0 cursor-pointer"
+                  :aria-label="`Volume ${d.name}`"
                   @input="setDeviceVol(d.key, +($event.target as HTMLInputElement).value)"
                 />
               </div>
@@ -352,6 +380,7 @@ const shortcuts = [
               <USwitch
                 :model-value="rule.enabled !== false"
                 :disabled="ruleBusy === rule.id"
+                :aria-label="`Activer ${rule.name || rule.id}`"
                 @update:model-value="toggleRule(rule)"
               />
             </div>

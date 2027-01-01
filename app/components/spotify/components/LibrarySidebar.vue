@@ -184,11 +184,26 @@ onMounted(async () => {
     <div class="sticky top-0 z-10 bg-elevated/60 backdrop-blur border-b border-default">
       <div class="px-3 pt-3 flex items-center gap-2">
         <UTooltip text="Menu">
-          <UButton icon="i-lucide:menu" color="neutral" variant="ghost" square @click="menue = !menue" />
+          <UButton
+            icon="i-lucide:menu"
+            color="neutral"
+            variant="ghost"
+            square
+            aria-label="Menu"
+            @click="menue = !menue"
+          />
         </UTooltip>
         <UInput v-model="q" placeholder="Rechercher…" icon="i-lucide-search" class="flex-1" />
         <UTooltip text="Réindexer">
-          <UButton icon="i-lucide-refresh-ccw" color="neutral" variant="ghost" square :loading="reindexing || loading" @click="onReindex" />
+          <UButton
+            icon="i-lucide-refresh-ccw"
+            color="neutral"
+            variant="ghost"
+            square
+            aria-label="Réindexer"
+            :loading="reindexing || loading"
+            @click="onReindex"
+          />
         </UTooltip>
       </div>
 
@@ -203,6 +218,8 @@ onMounted(async () => {
           :color="selectedSources.includes(p.id) ? 'primary' : 'neutral'"
           :variant="selectedSources.includes(p.id) ? 'solid' : 'soft'"
           :icon="sourceIcon(p.id)"
+          :aria-label="p.name"
+          :aria-pressed="selectedSources.includes(p.id)"
           :ui="{ leadingIcon: 'size-5' }"
           @click="toggleSource(p.id)"
         />
@@ -232,6 +249,7 @@ onMounted(async () => {
         <div v-if="!loading && !playlists.length" class="px-2 py-1.5 text-sm text-dimmed">Aucune playlist.</div>
         <div
           v-for="p in playlists" :key="p.source + p.id"
+          v-clavier
           class="group w-full flex items-center gap-3 px-2 py-1.5 rounded hover:bg-elevated/40 text-left cursor-pointer"
           @click="emit('select-playlist', p)"
         >
@@ -252,7 +270,15 @@ onMounted(async () => {
             :class="p.like ? '' : 'opacity-0 group-hover:opacity-100'"
             @click.stop="emit('save-playlist', p)"
           />
-          <UButton icon="i-lucide-play" size="2xs" color="primary" square class="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" @click.stop="playCtx(p, 'playlist')" />
+          <UButton
+            icon="i-lucide-play"
+            size="2xs"
+            color="primary"
+            square
+            class="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+            :aria-label="`Lire ${p.name}`"
+            @click.stop="playCtx(p, 'playlist')"
+          />
         </div>
       </template>
 
@@ -261,6 +287,7 @@ onMounted(async () => {
         <div v-if="!loading && !albums.length" class="px-2 py-1.5 text-sm text-dimmed">Aucun album.</div>
         <div
           v-for="a in albums" :key="a.source + a.id"
+          v-clavier
           class="group w-full flex items-center gap-3 px-2 py-1.5 rounded hover:bg-elevated/40 text-left cursor-pointer"
           @click="emit('select-album', a)"
         >
@@ -270,7 +297,15 @@ onMounted(async () => {
             <p class="truncate text-xs text-dimmed">{{ a.artists?.join(', ') }}<span v-if="a.year"> · {{ a.year }}</span></p>
           </div>
           <UIcon :name="sourceIcon(a.source)" class="size-3.5 text-dimmed shrink-0" />
-          <UButton icon="i-lucide-play" size="2xs" color="primary" square class="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" @click.stop="playCtx(a, 'album')" />
+          <UButton
+            icon="i-lucide-play"
+            size="2xs"
+            color="primary"
+            square
+            class="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+            :aria-label="`Lire ${a.name}`"
+            @click.stop="playCtx(a, 'album')"
+          />
         </div>
       </template>
 
@@ -279,6 +314,7 @@ onMounted(async () => {
         <div v-if="!loading && !artists.length" class="px-2 py-1.5 text-sm text-dimmed">Aucun artiste.</div>
         <div
           v-for="ar in artists" :key="ar.source + ar.id"
+          v-clavier
           class="group w-full flex items-center gap-3 px-2 py-1.5 rounded hover:bg-elevated/40 text-left cursor-pointer"
           @click="emit('select-artist', ar)"
         >
@@ -288,7 +324,15 @@ onMounted(async () => {
             <p class="truncate text-xs text-dimmed">{{ ar.source }}</p>
           </div>
           <UIcon :name="sourceIcon(ar.source)" class="size-3.5 text-dimmed shrink-0" />
-          <UButton icon="i-lucide-play" size="2xs" color="primary" square class="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" @click.stop="playCtx(ar, 'artist')" />
+          <UButton
+            icon="i-lucide-play"
+            size="2xs"
+            color="primary"
+            square
+            class="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+            :aria-label="`Lire ${ar.name}`"
+            @click.stop="playCtx(ar, 'artist')"
+          />
         </div>
       </template>
 

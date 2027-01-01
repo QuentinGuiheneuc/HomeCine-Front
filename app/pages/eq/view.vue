@@ -12,6 +12,8 @@ import { CHANNEL_LAYOUTS } from '~/utils/channelLayouts'
 import { spectreLog } from '~/utils/spectre'
 import { getUserSettings, postUserSettings } from '@/src/api/user'
 
+useHead({ title: 'Visualisation EQ' })
+
 const BANDES = 72 // points par ligne (fréquence, échelle log)
 const RANGS = 28 // lignes d'historique par canal
 const PAS_MS = 60 // une ligne d'historique toutes les 60 ms
@@ -681,6 +683,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
             :items="STYLE_ITEMS"
             size="sm"
             class="w-44"
+            aria-label="Style"
           />
           <UButton
             size="sm"

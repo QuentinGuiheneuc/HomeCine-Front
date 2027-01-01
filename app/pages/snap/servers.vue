@@ -8,6 +8,8 @@ import {
 } from '@/src/api/snap'
 import { getFifos, type Fifo } from '@/src/api/fifo'
 
+useHead({ title: 'Serveurs Snap' })
+
 // droit `systeme` côté serveur, lecture des serveurs comprise
 definePageMeta({ middleware: 'admin', droit: 'systeme' })
 
@@ -381,6 +383,7 @@ onMounted(load)
             <USwitch
               :model-value="s.enabled"
               :disabled="busy === `en:${s.ip}` || !peut('systeme')"
+              :aria-label="`Activer ${s.name || s.ip}`"
               @update:model-value="(v) => onToggle(s, v)"
             />
           </div>
@@ -393,7 +396,14 @@ onMounted(load)
               { label: 'Supprimer',       icon: 'i-lucide-trash-2',    onSelect: () => onDelete(s) }
             ]]"
           >
-            <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" square :loading="busy === `ap:${s.ip}` || busy === `del:${s.ip}`" />
+            <UButton
+              icon="i-lucide-ellipsis-vertical"
+              color="neutral"
+              variant="ghost"
+              square
+              :loading="busy === `ap:${s.ip}` || busy === `del:${s.ip}`"
+              aria-label="Actions"
+            />
           </UDropdownMenu>
         </div>
 
@@ -471,7 +481,12 @@ onMounted(load)
           <section class="space-y-3 border-t border-default pt-4">
             <div class="flex items-center gap-3">
               <p class="text-[11px] font-semibold uppercase tracking-wide text-dimmed">[http] — interface web</p>
-              <USwitch v-model="draft.config.http.enabled" size="sm" class="ms-auto" />
+              <USwitch
+                v-model="draft.config.http.enabled"
+                size="sm"
+                class="ms-auto"
+                aria-label="Interface web (http)"
+              />
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
               <UFormField label="bind_to_address">
@@ -490,7 +505,12 @@ onMounted(load)
           <section class="space-y-3 border-t border-default pt-4">
             <div class="flex items-center gap-3">
               <p class="text-[11px] font-semibold uppercase tracking-wide text-dimmed">[tcp] — contrôle JSON-RPC</p>
-              <USwitch v-model="draft.config.tcp.enabled" size="sm" class="ms-auto" />
+              <USwitch
+                v-model="draft.config.tcp.enabled"
+                size="sm"
+                class="ms-auto"
+                aria-label="Contrôle JSON-RPC (tcp)"
+              />
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
               <UFormField label="bind_to_address">
@@ -574,7 +594,13 @@ onMounted(load)
           <p class="text-xs text-dimmed">
             Serveur distant : la conf n'a pas été écrite. Copiez-la dans <span class="font-mono">snapserver.conf</span> sur la machine cible.
           </p>
-          <UTextarea :model-value="confText" :rows="14" readonly class="w-full font-mono text-xs" />
+          <UTextarea
+            :model-value="confText"
+            :rows="14"
+            readonly
+            class="w-full font-mono text-xs"
+            aria-label="Configuration"
+          />
           <div class="flex items-center justify-end gap-2 border-t border-default pt-3">
             <UButton label="Copier" color="neutral" variant="soft" icon="i-lucide-copy" @click="copyConf" />
             <UButton label="Fermer" color="neutral" variant="soft" @click="confOpen = false" />

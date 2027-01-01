@@ -35,6 +35,8 @@ import {
 } from '@/src/api/genres'
 import { useLibrarySources } from '@/composables/useLibrarySources'
 
+useHead({ title: 'Musique' })
+
 const toast = useToast()
 const { activeLecteurId } = useDashboard()
 const { sources: librarySources } = useLibrarySources()
@@ -319,7 +321,10 @@ function indexTracks(tracks: LibraryTrack[]) {
 }
 
 useEventListener(window, 'keydown', (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && viewType.value !== 'home') clearSelection()
+  if (e.key !== 'Escape') return
+  // bibliothèque ouverte sur mobile : Échap la referme d'abord (le voile ne se clique qu'à la souris)
+  if (sidebarOpen.value) sidebarOpen.value = false
+  else if (viewType.value !== 'home') clearSelection()
 })
 
 /** Détecte une collection DB (playlist/album perso) — source marqueur ou champ kind */
@@ -1060,9 +1065,22 @@ onMounted(loadLecteurs)
               <div v-if="viewType !== 'home'" class="flex flex-col min-h-full px-2 pb-3">
                 <!-- Breadcrumb -->
                 <div class="sticky top-0 z-20 bg-elevated/60 backdrop-blur py-2 mb-3 flex items-center gap-2">
-                  <UButton class="md:hidden" icon="i-lucide-library" variant="ghost" size="sm" @click="sidebarOpen = true" />
+                  <UButton
+                    class="md:hidden"
+                    icon="i-lucide-library"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Bibliothèque"
+                    @click="sidebarOpen = true"
+                  />
                   <UTooltip :text="canGoBack ? `Retour : ${backLabel}` : 'Retour à l\'accueil'">
-                    <UButton icon="i-lucide-arrow-left" variant="ghost" size="sm" @click="goBack" />
+                    <UButton
+                      icon="i-lucide-arrow-left"
+                      variant="ghost"
+                      size="sm"
+                      :aria-label="canGoBack ? `Retour : ${backLabel}` : 'Retour à l\'accueil'"
+                      @click="goBack"
+                    />
                   </UTooltip>
                   <UButton v-if="canGoBack" icon="i-lucide-house" variant="ghost" size="sm" title="Accueil" @click="clearSelection" />
                   <img v-if="currentCover && viewType !== 'artist'" :src="currentCover" class="h-7 w-7 rounded object-cover" alt="" />
@@ -1205,7 +1223,15 @@ onMounted(loadLecteurs)
 
               <!-- Accueil -->
               <div v-else class="relative h-full">
-                <UButton class="md:hidden absolute top-3 left-3 z-10 shadow" icon="i-lucide-library" color="neutral" variant="soft" size="sm" @click="sidebarOpen = true" />
+                <UButton
+                  class="md:hidden absolute top-3 left-3 z-10 shadow"
+                  icon="i-lucide-library"
+                  color="neutral"
+                  variant="soft"
+                  size="sm"
+                  aria-label="Bibliothèque"
+                  @click="sidebarOpen = true"
+                />
                 <HomeView
                   :current-key="nowPlayingKey"
                   @select-playlist="openPlaylist"
@@ -1284,6 +1310,7 @@ onMounted(loadLecteurs)
               v-model="pickerKind"
               :items="[{ label: 'Playlist', value: 'playlist' }, { label: 'Album', value: 'album' }, { label: 'Genre', value: 'genre' }]"
               class="w-28"
+              aria-label="Type de collection"
             />
             <UInput v-model="pickerNew" :placeholder="pickerKind === 'genre' ? 'Nouveau genre…' : pickerKind === 'album' ? 'Nouvel album…' : 'Nouvelle playlist…'" class="flex-1" @keyup.enter="createAndAdd" />
             <UButton icon="i-lucide-plus" color="primary" :disabled="!pickerNew.trim()" @click="createAndAdd">Créer</UButton>
@@ -1398,6 +1425,7 @@ onMounted(loadLecteurs)
                 <UButton
                   icon="i-lucide-search"
                   color="primary"
+                  aria-label="Rechercher"
                   :loading="searchBusy"
                   :disabled="!searchTitle.trim()"
                   @click="runEnrichSearch"

@@ -7,6 +7,8 @@ import {
 import { syncSnap, syncResume } from '@/src/api/snap'
 import { getLecteurs, type Lecteur } from '@/src/api/lecteur'
 
+useHead({ title: 'Paramètres : FIFO' })
+
 definePageMeta({ middleware: 'admin', droit: 'systeme' })
 
 const toast   = useToast()
@@ -276,6 +278,7 @@ onMounted(load)
             <USwitch
               :model-value="f.enabled"
               :disabled="busy === `en:${f.id}`"
+              :aria-label="`Stream : ${f.label || f.path}`"
               @update:model-value="(v) => onToggle(f, v)"
             />
           </div>
@@ -287,7 +290,14 @@ onMounted(load)
               { label: 'Supprimer + fichier',    icon: 'i-lucide-trash-2', onSelect: () => onDelete(f, true) }
             ]]"
           >
-            <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" square :loading="busy === `del:${f.id}`" />
+            <UButton
+              icon="i-lucide-ellipsis-vertical"
+              color="neutral"
+              variant="ghost"
+              square
+              :loading="busy === `del:${f.id}`"
+              aria-label="Actions"
+            />
           </UDropdownMenu>
         </div>
       </UPageCard>

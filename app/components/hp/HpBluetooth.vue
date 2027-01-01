@@ -81,6 +81,7 @@ onMounted(load)
           <USwitch
             :model-value="!!etat.adapter.discoverable"
             :loading="busy === 'visible'"
+            aria-label="Visible"
             @update:model-value="(on: boolean) => agir('visible', '/bt/discoverable', { on }, on ? 'HP visible' : 'HP masqué')"
           />
         </div>

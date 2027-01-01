@@ -232,9 +232,17 @@ function playArtist() {
         >
           <!-- Numéro / play / indicateur de lecture -->
           <div class="flex items-center justify-center">
-            <UIcon v-if="isPlaying(t)" name="i-lucide-audio-lines" class="size-4 text-primary animate-pulse group-hover:hidden" />
-            <span v-else class="text-sm tabular-nums text-dimmed group-hover:hidden">{{ idx + 1 }}</span>
-            <UButton icon="i-lucide-play" variant="ghost" color="neutral" size="xs" class="hidden group-hover:flex" @click.stop="playTrack(t.uri)" />
+            <UIcon v-if="isPlaying(t)" name="i-lucide-audio-lines" class="size-4 text-primary animate-pulse group-hover:hidden group-focus-within:hidden" />
+            <span v-else class="text-sm tabular-nums text-dimmed group-hover:hidden group-focus-within:hidden">{{ idx + 1 }}</span>
+            <UButton
+              icon="i-lucide-play"
+              variant="ghost"
+              color="neutral"
+              size="xs"
+              class="sr-only group-hover:not-sr-only group-focus-within:not-sr-only"
+              :aria-label="`Lire ${t.name}`"
+              @click.stop="playTrack(t.uri)"
+            />
           </div>
 
           <!-- Pochette -->
@@ -299,6 +307,7 @@ function playArtist() {
               <div
                 v-for="al in g.items"
                 :key="al.id"
+                v-clavier
                 class="group shrink-0 w-32 sm:w-40 cursor-pointer"
                 @click="$emit('select-album', al.id)"
               >
@@ -310,6 +319,7 @@ function playArtist() {
                     loading="lazy"
                   />
                   <button
+                    :aria-label="`Ouvrir ${al.name}`"
                     class="absolute bottom-2 right-2 h-10 w-10 rounded-full bg-primary text-inverted flex items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200"
                     @click.stop="$emit('select-album', al.id)"
                   >

@@ -96,6 +96,7 @@ onMounted(load)
             <USwitch
               :model-value="!!ecran.enabled"
               :loading="busy === '/display/boot'"
+              aria-label="Au démarrage"
               @update:model-value="(enabled: boolean) => ecranAction('/display/boot', { enabled })"
             />
           </div>

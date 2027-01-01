@@ -55,7 +55,11 @@ const framesPerBufferItems = computed(() => typeStreamOptions.spotify?.frames_pe
 
       <div>
         <label class="text-sm text-dimmed">Bitrate</label>
-        <USelect v-model="localCfg.bitrate" :items="bitrateItems" />
+        <USelect
+          v-model="localCfg.bitrate"
+          :items="bitrateItems"
+          aria-label="Bitrate"
+        />
       </div>
 
       <div>
@@ -65,7 +69,11 @@ const framesPerBufferItems = computed(() => typeStreamOptions.spotify?.frames_pe
 
       <div>
         <label class="text-sm text-dimmed">Device type</label>
-        <USelect v-model="localCfg['device-type']" :items="deviceTypeItems" />
+        <USelect
+          v-model="localCfg['device-type']"
+          :items="deviceTypeItems"
+          aria-label="Device type"
+        />
       </div>
 
       <div class="md:col-span-2">
@@ -75,12 +83,19 @@ const framesPerBufferItems = computed(() => typeStreamOptions.spotify?.frames_pe
 
       <div>
         <label class="text-sm text-dimmed">Frames / buffer</label>
-        <USelect v-model="localCfg.frames_per_buffer" :items="framesPerBufferItems" />
+        <USelect
+          v-model="localCfg.frames_per_buffer"
+          :items="framesPerBufferItems"
+          aria-label="Frames / buffer"
+        />
       </div>
 
       <div>
         <label class="text-sm text-dimmed">Normalisation volume</label>
-        <USwitch v-model="localCfg['enable-volume-normalisation']" />
+        <USwitch
+          v-model="localCfg['enable-volume-normalisation']"
+          aria-label="Normalisation volume"
+        />
       </div>
 
       <!-- config.login, allumé si absent (docs/comptes.md) -->
@@ -94,7 +109,11 @@ const framesPerBufferItems = computed(() => typeStreamOptions.spotify?.frames_pe
 
       <div class="md:col-span-2">
         <label class="text-sm text-dimmed">Type Stream</label>
-        <USelect v-model="localCfg.typeStream" :items="STREAM_TYPE_ITEMS" />
+        <USelect
+          v-model="localCfg.typeStream"
+          :items="STREAM_TYPE_ITEMS"
+          aria-label="Type Stream"
+        />
       </div>
     </div>
 

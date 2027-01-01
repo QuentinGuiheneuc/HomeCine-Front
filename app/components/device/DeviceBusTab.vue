@@ -147,12 +147,20 @@ function cardChannelOptions(cardKey: string): SelectOption[] {
 
           <div class="min-w-[260px] flex-1 space-y-1">
             <div class="text-xs text-dimmed">Carte</div>
-            <USelect v-model="c.pcm" :items="cardOptions" />
+            <USelect
+              v-model="c.pcm"
+              :items="cardOptions"
+              aria-label="Carte"
+            />
           </div>
 
           <div class="w-32 space-y-1">
             <div class="text-xs text-dimmed">Canaux</div>
-            <USelect v-model="c.channels" :items="channelCountOptions" />
+            <USelect
+              v-model="c.channels"
+              :items="channelCountOptions"
+              aria-label="Canaux"
+            />
           </div>
 
           <div class="flex gap-1">
@@ -161,6 +169,7 @@ function cardChannelOptions(cardKey: string): SelectOption[] {
               variant="ghost"
               color="neutral"
               icon="i-lucide-trash-2"
+              aria-label="Supprimer la carte"
               @click="removeBusCard(c.key)"
             />
           </div>
@@ -198,10 +207,20 @@ function cardChannelOptions(cardKey: string): SelectOption[] {
             <tr v-for="(r, idx) in busRows" :key="r.out" class="border-b border-default/50">
               <td class="p-2 font-mono">{{ r.out }}</td>
               <td class="p-2">
-                <USelect v-model="r.cardKey" :items="cardKeyOptions" size="xs" />
+                <USelect
+                  v-model="r.cardKey"
+                  :items="cardKeyOptions"
+                  size="xs"
+                  :aria-label="`${r.out} : carte`"
+                />
               </td>
               <td class="p-2">
-                <USelect v-model="r.ch" :items="cardChannelOptions(r.cardKey)" size="xs" />
+                <USelect
+                  v-model="r.ch"
+                  :items="cardChannelOptions(r.cardKey)"
+                  size="xs"
+                  :aria-label="`${r.out} : canal`"
+                />
               </td>
               <td class="p-2">
                 <div class="flex gap-1">

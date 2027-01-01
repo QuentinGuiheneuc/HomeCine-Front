@@ -1,6 +1,8 @@
 ﻿<script setup lang="ts">
 import { getSnapState, restoreSnap, clearSnapState, hasSnapState } from '@/src/api/snap'
 
+useHead({ title: 'Snap' })
+
 const { menue } = useDashboard()
 const toast = useToast()
 // effacer la configuration sauvegardée : droit `systeme` côté serveur ; restaurer reste à tous
@@ -591,8 +593,12 @@ onUnmounted(() => {
               text="Effacer la configuration sauvegardée"
             >
               <UButton
-                color="error" variant="ghost" icon="i-lucide-trash-2"
-                :loading="stateBusy" :disabled="!snapHasState"
+                color="error"
+                variant="ghost"
+                icon="i-lucide-trash-2"
+                :loading="stateBusy"
+                :disabled="!snapHasState"
+                aria-label="Effacer la configuration sauvegardée"
                 @click="clearState"
               />
             </UTooltip>
@@ -669,6 +675,7 @@ onUnmounted(() => {
                   color="neutral"
                   icon="i-lucide-edit-2"
                   variant="ghost"
+                  :aria-label="`Renommer le groupe ${g.name}`"
                   @click="rpcGroupSetName(g.id, askGroupName(g.name))"
                 />
                 <!-- un seul HP en ligne : supprimer n'effacerait que le nom du groupe -->
@@ -681,6 +688,7 @@ onUnmounted(() => {
                     color="error"
                     icon="i-lucide-trash-2"
                     variant="ghost"
+                    :aria-label="`Supprimer le groupe ${g.name}`"
                     @click="deleteGroup(g)"
                   />
                 </UTooltip>
@@ -694,6 +702,7 @@ onUnmounted(() => {
                 <div
                   v-for="opt in streamOptions"
                   :key="opt.value"
+                  v-clavier
                   role="option"
                   :aria-selected="opt.value === g.stream_id"
                   class="cursor-pointer rounded-md border px-2.5 py-1.5 text-sm transition-colors max-w-full"
@@ -736,6 +745,7 @@ onUnmounted(() => {
                 step="1"
                 :value="Math.round(moyenneVolume(g))"
                 class="w-full accent-current h-1.5 range-primary-0"
+                :aria-label="`Volume du groupe ${g.name || ''}`"
                 @input="setGroupVolume(g, ($event.target as HTMLInputElement).valueAsNumber)"
               >
             </div>
@@ -763,6 +773,7 @@ onUnmounted(() => {
                         color="error"
                         variant="ghost"
                         icon="i-lucide-user-x"
+                        aria-label="Oublier ce HP"
                         @click="forgetClient(c)"
                       />
                     </UTooltip>
@@ -773,6 +784,7 @@ onUnmounted(() => {
                         color="error"
                         variant="ghost"
                         icon="i-lucide-user-minus"
+                        aria-label="Retirer du groupe"
                         @click="removeClientFromGroup(g.id, c.id)"
                       />
                     </UTooltip>
@@ -788,6 +800,7 @@ onUnmounted(() => {
                     size="xs"
                     :color="c.config?.volume?.muted ? 'error' : 'neutral'"
                     :icon="c.config?.volume?.muted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'"
+                    :aria-label="c.config?.volume?.muted ? 'Rétablir le son' : 'Couper le son'"
                     @click="toggleMute(c.id, c.config?.volume)"
                   />
                 </div>
@@ -799,6 +812,7 @@ onUnmounted(() => {
                   step="1"
                   :value="c.config?.volume?.percent ?? 0"
                   class="w-full accent-current h-1.5 range-primary-0"
+                  :aria-label="`Volume de ${c.name || c.host?.name || c.id}`"
                   @input="setClientVolume(c.id, ($event.target as HTMLInputElement).valueAsNumber)"
                   @wheel.prevent="onWheelMaster($event, c.id, c.config?.volume)"
                 />
@@ -851,6 +865,7 @@ onUnmounted(() => {
 
                     <UCheckbox
                       :model-value="selectedClientsByGroup[g.id]?.includes(value.id)"
+                      :aria-label="value.host?.name || value.id"
                       @update:model-value="(checked) => {
                         ensureGroupSelection(g.id)
                         if (checked) {
@@ -896,6 +911,7 @@ onUnmounted(() => {
             color="neutral"
             variant="ghost"
             icon="i-lucide-x"
+            aria-label="Fermer"
             @click="showCreate = false"
           />
         </div>
@@ -912,10 +928,12 @@ onUnmounted(() => {
           <div
             v-for="opt in streamOptions"
             :key="`create-${opt.value}`"
+            v-clavier
             class="cursor-pointer rounded-md border px-2.5 py-1.5 text-sm transition-colors"
             :class="newGroupStream === opt.value
               ? 'bg-primary text-inverted border-primary'
               : 'bg-default hover:bg-elevated/60 border-default'"
+            :aria-pressed="newGroupStream === opt.value"
             @click="newGroupStream = opt.value"
           >
             <div class="font-medium truncate">{{ opt.label }}</div>

@@ -168,6 +168,7 @@ watch(isDevicSpotifyeSlideoverOpen, (open) => {
                 :value="d.volume"
                 class="w-full accent-current h-1.5 range-primary-0"
                 :disabled="settingVolume === d.id"
+                :aria-label="`Volume ${d.name}`"
                 @input="setVolume(d, ($event.target as HTMLInputElement).valueAsNumber)"
                 @wheel.prevent="onWheelVolume(d, $event)"
               />

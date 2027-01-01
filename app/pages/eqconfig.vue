@@ -9,6 +9,8 @@ import {
 } from '@/src/api/eq'
 import ChannelSongGrid from '@/components/eq/ChannelSongGrid.vue'
 
+useHead({ title: 'Config EQ' })
+
 const toast = useToast()
 
 /* Layouts et canaux perso du serveur (data/eq/chanels) : plus de table en dur */
@@ -250,8 +252,13 @@ onMounted(fetchPresets)
             {{ editingId ? `Modifier preset #${editingId}` : 'Nouveau preset EQ' }}
           </h3>
           <UButton
-            class="ms-auto" size="xs" color="neutral" variant="ghost"
-            icon="i-lucide-x" @click="showForm = false"
+            class="ms-auto"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-x"
+            aria-label="Fermer"
+            @click="showForm = false"
           />
         </div>
       </template>
@@ -270,7 +277,12 @@ onMounted(fetchPresets)
 
         <div>
           <label class="text-sm text-dimmed">Sample rate</label>
-          <USelect v-model="form.rate" :items="rateItems" class="mt-1" />
+          <USelect
+            v-model="form.rate"
+            :items="rateItems"
+            class="mt-1"
+            aria-label="Sample rate"
+          />
         </div>
 
         <div>
@@ -281,7 +293,12 @@ onMounted(fetchPresets)
         <div class="md:col-span-2">
           <label class="text-sm text-dimmed">Configuration d'entrée</label>
           <div class="flex items-center gap-3 mt-1">
-            <USelect v-model="form.inputConfig" :items="LAYOUT_ITEMS" class="max-w-xs" />
+            <USelect
+              v-model="form.inputConfig"
+              :items="LAYOUT_ITEMS"
+              class="max-w-xs"
+              aria-label="Configuration d'entrée"
+            />
             <span class="text-xs text-dimmed">
               {{ inputLayout?.channels ?? 0 }} canaux
             </span>

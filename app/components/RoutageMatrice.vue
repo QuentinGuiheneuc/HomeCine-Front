@@ -63,6 +63,7 @@ function removeOutput(o: number) {
                   variant="ghost"
                   :padded="false"
                   class="p-0.5"
+                  :aria-label="`Retirer la sortie ${o}`"
                   @click="removeOutput(o)"
                 />
               </div>

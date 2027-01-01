@@ -6,6 +6,8 @@ import {
   type VbanStream, type VbanState, type VbanBlock, type VbanConfig,
 } from '@/src/api/vban'
 
+useHead({ title: 'VBAN' })
+
 const toast   = useToast()
 const pending = ref(false)
 const streams = ref<VbanStream[]>([])
@@ -360,7 +362,14 @@ onMounted(() => { load(); resetConfig() })
             <div v-if="pending && !streams.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><USkeleton v-for="i in 3" :key="i" class="h-16 rounded-xl" /></div>
             <p v-else-if="!streams.length" class="text-sm text-dimmed italic">Aucune configuration enregistrée.</p>
             <div v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div v-for="s in streams" :key="s.id" class="group rounded-xl border p-3 cursor-pointer transition-colors" :class="editingId === s.id ? 'border-primary bg-primary/5' : 'border-default hover:bg-elevated/40'" @click="loadStream(s)">
+              <div
+                v-for="s in streams"
+                :key="s.id"
+                v-clavier
+                class="group rounded-xl border p-3 cursor-pointer transition-colors"
+                :class="editingId === s.id ? 'border-primary bg-primary/5' : 'border-default hover:bg-elevated/40'"
+                @click="loadStream(s)"
+              >
                 <div class="flex items-center gap-2.5">
                   <div class="size-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0"><UIcon name="i-lucide-network" class="size-4 text-primary" /></div>
                   <div class="min-w-0 flex-1">
@@ -371,7 +380,15 @@ onMounted(() => { load(); resetConfig() })
                       <span class="text-xs text-dimmed">{{ hpCount(s) }} HP</span>
                     </div>
                   </div>
-                  <UButton icon="i-lucide-trash-2" size="2xs" color="error" variant="ghost" class="opacity-0 group-hover:opacity-100 transition-opacity shrink-0" @click.stop="onDelete(s)" />
+                  <UButton
+                    icon="i-lucide-trash-2"
+                    size="2xs"
+                    color="error"
+                    variant="ghost"
+                    class="opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                    :aria-label="`Supprimer ${s.name}`"
+                    @click.stop="onDelete(s)"
+                  />
                 </div>
               </div>
             </div>

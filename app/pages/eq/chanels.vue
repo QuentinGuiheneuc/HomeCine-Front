@@ -14,6 +14,8 @@ import {
 } from '@/src/api/eq'
 import { estCanalOrigine } from '@/composables/useEqChanels'
 
+useHead({ title: 'Canaux et layouts' })
+
 const toast = useToast()
 /* ordres complets des layouts (GET /eq), partagés avec les autres pages */
 const { layouts, charger: chargerLayouts } = useEqChanels()
@@ -152,6 +154,7 @@ function retirer(i: number) {
           variant="soft"
           icon="i-lucide-refresh-cw"
           :loading="pending"
+          aria-label="Tout recharger"
           @click="toutRecharger"
         />
       </template>
@@ -220,6 +223,7 @@ function retirer(i: number) {
                 color="neutral"
                 variant="ghost"
                 icon="i-lucide-pencil"
+                :aria-label="`Modifier le canal ${c.name}`"
                 @click="ouvrir('canal', c.name)"
               />
               <UButton
@@ -227,6 +231,7 @@ function retirer(i: number) {
                 color="error"
                 variant="ghost"
                 icon="i-lucide-trash-2"
+                :aria-label="`Supprimer le canal ${c.name}`"
                 @click="supprimer('canal', c.name)"
               />
             </div>
@@ -277,6 +282,7 @@ function retirer(i: number) {
                 color="neutral"
                 variant="ghost"
                 icon="i-lucide-pencil"
+                :aria-label="`Modifier le layout ${l.name}`"
                 @click="ouvrir('layout', l.name)"
               />
               <UButton
@@ -284,6 +290,7 @@ function retirer(i: number) {
                 color="error"
                 variant="ghost"
                 icon="i-lucide-trash-2"
+                :aria-label="`Supprimer le layout ${l.name}`"
                 @click="supprimer('layout', l.name)"
               />
             </div>
@@ -317,7 +324,11 @@ function retirer(i: number) {
               <div class="text-sm text-dimmed mb-1">
                 Description
               </div>
-              <UInput v-model="canal.description" class="w-full" />
+              <UInput
+                v-model="canal.description"
+                class="w-full"
+                aria-label="Description du canal"
+              />
             </div>
             <div class="flex gap-3">
               <div>
@@ -330,6 +341,7 @@ function retirer(i: number) {
                   :min="0"
                   :max="100"
                   class="w-24"
+                  aria-label="Gauche (%)"
                 />
               </div>
               <div>
@@ -342,6 +354,7 @@ function retirer(i: number) {
                   :min="0"
                   :max="100"
                   class="w-24"
+                  aria-label="Droite (%)"
                 />
               </div>
             </div>
@@ -355,7 +368,11 @@ function retirer(i: number) {
               <div class="text-sm text-dimmed mb-1">
                 Description
               </div>
-              <UInput v-model="layout.description" class="w-full" />
+              <UInput
+                v-model="layout.description"
+                class="w-full"
+                aria-label="Description du layout"
+              />
             </div>
             <div>
               <div class="text-sm text-dimmed mb-1">
@@ -377,6 +394,7 @@ function retirer(i: number) {
                     variant="ghost"
                     icon="i-lucide-arrow-up"
                     :disabled="i === 0"
+                    aria-label="Monter"
                     @click="deplacer(i, -1)"
                   />
                   <UButton
@@ -385,6 +403,7 @@ function retirer(i: number) {
                     variant="ghost"
                     icon="i-lucide-arrow-down"
                     :disabled="i === layout.order.length - 1"
+                    aria-label="Descendre"
                     @click="deplacer(i, 1)"
                   />
                   <UButton
@@ -392,6 +411,7 @@ function retirer(i: number) {
                     color="neutral"
                     variant="ghost"
                     icon="i-lucide-x"
+                    aria-label="Retirer"
                     @click="retirer(i)"
                   />
                 </div>

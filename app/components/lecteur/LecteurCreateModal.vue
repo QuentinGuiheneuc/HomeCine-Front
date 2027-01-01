@@ -191,10 +191,18 @@ async function onCreate() {
             </div>
             <div>
               <label class="text-sm text-dimmed">Type</label>
-              <USelect v-model="lecteur.type" :items="typeItems" class="mt-1 w-full" />
+              <USelect
+                v-model="lecteur.type"
+                :items="typeItems"
+                class="mt-1 w-full"
+                aria-label="Type"
+              />
             </div>
             <div class="flex items-center gap-3">
-              <USwitch v-model="lecteur.isStarting" />
+              <USwitch
+                v-model="lecteur.isStarting"
+                aria-label="Démarrer à la création"
+              />
               <span class="text-sm">Démarrer à la création</span>
             </div>
             <TokenUserSelect v-if="isAuthType" v-model="cfg.tokenUserId" :provider="lecteur.type" class="md:col-span-2" />
@@ -216,7 +224,11 @@ async function onCreate() {
                 <h3 class="font-semibold">Égalisation (EQ)</h3>
                 <p class="text-xs text-dimmed mt-0.5">{{ selectedEqPresetId ? `Preset #${selectedEqPresetId} actif` : 'Aucun preset sélectionné' }}</p>
               </div>
-              <USwitch v-model="confEqEnabled" @update:model-value="(v) => { if (!v) selectedEqPresetId = null }" />
+              <USwitch
+                v-model="confEqEnabled"
+                aria-label="Égalisation (EQ)"
+                @update:model-value="(v) => { if (!v) selectedEqPresetId = null }"
+              />
             </div>
 
             <div v-if="eqLoading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

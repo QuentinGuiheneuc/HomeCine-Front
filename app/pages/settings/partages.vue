@@ -8,6 +8,8 @@ import {
 import { getRoots } from '@/src/api/library'
 import { appConfig } from '@/src/config'
 
+useHead({ title: 'Paramètres : partages' })
+
 definePageMeta({ middleware: 'admin', droit: 'partages' })
 
 const toast = useToast()
@@ -275,6 +277,7 @@ onMounted(load)
           <USwitch
             :model-value="m.enabled"
             :disabled="busy === `m-en:${m.id}`"
+            :aria-label="`Activer ${m.nom}`"
             @update:model-value="(v) => onToggleMontage(m, v)"
           />
           <UDropdownMenu
@@ -289,6 +292,7 @@ onMounted(load)
               variant="ghost"
               square
               :loading="busy === `m-del:${m.id}`"
+              aria-label="Actions"
             />
           </UDropdownMenu>
         </div>
@@ -386,6 +390,7 @@ onMounted(load)
               variant="ghost"
               square
               :loading="busy === `e-del:${x.id}`"
+              aria-label="Actions"
             />
           </UDropdownMenu>
         </div>

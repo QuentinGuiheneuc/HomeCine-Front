@@ -30,7 +30,12 @@ watch(() => localCfg.value?.typeStream, ensureSubConfigs, { immediate: true })
 
     <div>
       <label class="text-sm text-dimmed">Type Stream</label>
-      <USelect v-model="localCfg.typeStream" :items="streamTypeItems" class="mt-1" />
+      <USelect
+        v-model="localCfg.typeStream"
+        :items="streamTypeItems"
+        class="mt-1"
+        aria-label="Type Stream"
+      />
     </div>
 
     <StreamOutFifoConfig v-if="localCfg.typeStream === 'StreamOutFifo'" v-model="localCfg.StreamOutFifo" />

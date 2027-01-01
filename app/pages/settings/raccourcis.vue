@@ -1,4 +1,6 @@
 <script setup lang="ts">
+useHead({ title: 'Paramètres : raccourcis' })
+
 /* Raccourcis clavier. Ceux du tableau de bord viennent de la liste qui les branche (useDashboard). */
 const { raccourcis } = useDashboard()
 

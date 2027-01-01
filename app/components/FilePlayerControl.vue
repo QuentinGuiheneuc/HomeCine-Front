@@ -124,6 +124,8 @@ onMounted(() => {
         <span class="text-[11px] tabular-nums text-dimmed w-10 text-right">{{ toTime(positionMs) }}</span>
         <input
           type="range" min="0" :max="durationMs || 1" :value="positionMs"
+          aria-label="Position"
+          :aria-valuetext="`${toTime(positionMs)} sur ${toTime(durationMs)}`"
           class="flex-1 accent-current h-1.5 range-primary-0"
           @input="onSeek(($event.target as HTMLInputElement).valueAsNumber)"
         />
@@ -138,17 +140,41 @@ onMounted(() => {
           icon="i-lucide-shuffle"
           size="sm"
           square
+          :aria-label="shuffle ? 'Aléatoire' : 'Aléatoire éteint'"
           :disabled="lecteur?.shuffle == null"
           @click="toggleShuffle"
         />
-        <UButton variant="ghost" color="neutral" icon="i-lucide-skip-back" size="sm" square @click="prev" />
-        <UButton size="lg" square class="rounded-full h-11 w-11 justify-center items-center" @click="togglePlay">
+        <UButton
+          variant="ghost"
+          color="neutral"
+          icon="i-lucide-skip-back"
+          size="sm"
+          square
+          aria-label="Piste précédente"
+          @click="prev"
+        />
+        <UButton
+          size="lg"
+          square
+          class="rounded-full h-11 w-11 justify-center items-center"
+          :aria-label="isPlaying ? 'Pause' : 'Lecture'"
+          @click="togglePlay"
+        >
           <UIcon :name="isPlaying ? 'i-lucide-pause' : 'i-lucide-play'" class="w-5 h-5" />
         </UButton>
-        <UButton variant="ghost" color="neutral" icon="i-lucide-skip-forward" size="sm" square @click="next" />
+        <UButton
+          variant="ghost"
+          color="neutral"
+          icon="i-lucide-skip-forward"
+          size="sm"
+          square
+          aria-label="Piste suivante"
+          @click="next"
+        />
         <UButton
           :color="repeat !== 'off' ? 'primary' : 'neutral'" variant="ghost"
           :icon="repeat === 'track' ? 'i-lucide-repeat-1' : 'i-lucide-repeat'"
+          :aria-label="repeat === 'track' ? 'Boucle : titre' : repeat === 'context' ? 'Boucle : liste' : 'Boucle éteinte'"
           :disabled="lecteur?.repeat == null"
           size="sm" square @click="cycleRepeat"
         />
@@ -159,6 +185,7 @@ onMounted(() => {
         <UIcon :name="volume === 0 ? 'i-lucide-volume-x' : volume < 50 ? 'i-lucide-volume-1' : 'i-lucide-volume-2'" class="w-4 h-4 shrink-0" />
         <input
           type="range" min="0" max="100" :value="volume"
+          aria-label="Volume"
           class="flex-1 accent-current h-1.5 range-primary-0"
           @input="setVolume(($event.target as HTMLInputElement).valueAsNumber)"
         />
@@ -169,7 +196,14 @@ onMounted(() => {
       <div class="space-y-2 pt-2 border-t border-default">
         <div class="flex items-center justify-between">
           <h4 class="text-sm font-medium text-dimmed">File d'attente · {{ queue.length }}</h4>
-          <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-refresh-ccw" @click="ws.getQueue(lecteurId)" />
+          <UButton
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            icon="i-lucide-refresh-ccw"
+            aria-label="Actualiser la file"
+            @click="ws.getQueue(lecteurId)"
+          />
         </div>
 
         <!-- Ajout d'un fichier -->
@@ -198,9 +232,32 @@ onMounted(() => {
             </button>
             <span class="text-[11px] tabular-nums text-dimmed shrink-0">{{ toTime(item.duration_ms) }}</span>
             <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-              <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-chevron-up"   :disabled="index === 0"               @click="moveUp(index)" />
-              <UButton size="2xs" variant="ghost" color="neutral" icon="i-lucide-chevron-down" :disabled="index === queue.length - 1" @click="moveDown(index)" />
-              <UButton size="2xs" variant="ghost" color="error"   icon="i-lucide-trash-2"       @click="removeAt(index)" />
+              <UButton
+                size="2xs"
+                variant="ghost"
+                color="neutral"
+                icon="i-lucide-chevron-up"
+                aria-label="Monter"
+                :disabled="index === 0"
+                @click="moveUp(index)"
+              />
+              <UButton
+                size="2xs"
+                variant="ghost"
+                color="neutral"
+                icon="i-lucide-chevron-down"
+                aria-label="Descendre"
+                :disabled="index === queue.length - 1"
+                @click="moveDown(index)"
+              />
+              <UButton
+                size="2xs"
+                variant="ghost"
+                color="error"
+                icon="i-lucide-trash-2"
+                aria-label="Retirer de la file"
+                @click="removeAt(index)"
+              />
             </div>
           </div>
         </div>
