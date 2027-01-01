@@ -1,0 +1,91 @@
+# Tests à la main — Musique, sources, accessibilité
+
+Cocher `[x]` une fois vérifié. Un test coché ne doit plus casser : le refaire
+avant chaque commit qui touche à sa partie.
+
+**Voir ce qui part au serveur :** F12 → onglet Réseau, filtrer sur `play`.
+Aucun test ne doit montrer `PUT /spotify/devices/play`.
+
+---
+
+## Spotify
+
+- [X] **Titres likés, ▶ d'une ligne** : ce titre part sur le lecteur choisi, pas dans une autre pièce.
+  Réseau : `POST /library/play` avec `source: "spotify"`, `type: "track"` et une seule `uri`.
+- [X] **Titres likés, bouton « Lire »** : toute la collection part, depuis le début.
+  Réseau : `POST /library/play` avec `type: "playlist"`, `id: "liked"`, sans `uri`.
+- [ ] **Titres likés, bouton « Lire en aléatoire »** (corrigé) : la collection part et l'aléatoire s'allume sur le lecteur (icône aléatoire allumée dans le lecteur du bas).
+- [X] **Titres likés, sans rien en lecture côté Spotify** : pas d'erreur 404, la musique part quand même.
+- [X] **Playlist Spotify ordinaire** : le ▶ d'une ligne lance le titre, « Lire » lance la playlist.
+- [ ] **Playlist, bouton « Lire en aléatoire »** (corrigé) : la playlist part et l'aléatoire s'allume. Pareil pour un album.
+- [X] **▶ du lecteur du bas sur un lecteur Spotify à l'arrêt** : « Chargement » s'affiche, puis la lecture démarre.
+- [X] **Pas de bouton ⤓ Télécharger** sur les titres Spotify.
+- [X] **Pas de bouton « Copier ses titres dans une playlist maison »** sur une playlist Spotify.
+- [X] *Limite connue* : le ▶ d'une ligne des Titres likés ne continue pas sur les suivants (il faut que le serveur accepte un titre de départ).
+
+## YouTube
+
+- [X] **Titres likés, ▶ d'une ligne** : le titre part. **« Lire »** : toute la liste part. (Inchangé.)
+- [ ] **Bouton ⤓ Télécharger** sur un titre YouTube → « Téléchargement lancé », à chacun de ces endroits :
+  - [X] accueil, résultats de recherche (Titres)
+  - [ ] une playlist
+  - [ ] un album
+  - [X] un artiste
+  - [X] Titres aimés
+  - [X] une playlist maison un par un
+  - [ ] Tous les titres
+  - [X] le lecteur du bas
+  - [X] la file d'attente
+- [X] **Bouton « Copier ses titres dans une playlist maison »** présent sur une playlist YouTube.
+- [ ] **Accueil, carte d'import d'une playlist par URL** : YouTube est proposé par défaut.
+- [X] **File d'attente** : Monter, Descendre et Retirer marchent.
+
+## SoundCloud, Tidal, Deezer 
+
+j'ai pas de compte.
+
+Pour chacune :
+
+- [ ] **Titres likés** : le ▶ d'une ligne et « Lire » marchent. (Inchangé.)
+- [ ] **File d'attente** : Monter, Descendre et Retirer marchent.
+- [ ] **Panneau Lecteurs** : le bouton « Réinitialiser » est là (nouveau pour SoundCloud et Tidal), et il vide la file.
+- [ ] **Panneau Lecteurs** : l'icône est celle de la source, pas une note de musique.
+- [ ] **Pas de bouton ⤓ Télécharger.**
+
+## Fichiers (FilePlayer)
+
+- [X] **Accueil** : la section Dossiers apparaît quand la source Fichiers est cochée, et disparaît quand elle est décochée.
+- [X] **Tous les titres** : la baguette « Enrichir » est sur les fichiers seulement ; « Enrichir tout » ne prend que les fichiers.
+- [ ] **Grosse liste** (Tous les titres, un gros dossier) : elle se charge par grandes pages, sans des dizaines d'allers-retours. il prand les fichier affichier.
+- [X] **File d'attente** : Monter, Descendre et Retirer marchent ; « Réinitialiser » est dans le panneau Lecteurs.
+
+## Icônes
+
+- [ ] **Barre latérale Musique** : chaque bouton de source a sa bonne icône.
+- [ ] **Panneau Lecteurs** : l'entrée audio (controlInput) a l'icône de prise RCA.
+- [ ] **Lecteur du bas** : l'icône du lecteur actif est la bonne.
+
+---
+
+## Accessibilité
+
+### Sans lecteur d'écran
+
+- [X] **Onglet du navigateur** : chaque page a son titre (« Musique · HomeCine », « Égaliseur · HomeCine »…).
+- [X] **Clavier, Musique** : Tab passe sur les cartes et les lignes ; Entrée ou Espace les ouvre.
+- [X] **Double-clic** : il marche toujours sur les cartes et les lignes.
+- [X] **Boutons révélés au survol** (▶ d'une ligne, ⤓) : ils apparaissent aussi quand on arrive dessus avec Tab.
+- [X] **Échap** : referme la bibliothèque sur mobile ; sinon, revient à l'accueil de Musique.
+
+### Avec un lecteur d'écran (NVDA, gratuit sous Windows)
+
+- [ ] **Lecteur du bas** : les boutons annoncent « Lecture » ou « Pause », « Boucle : titre », « Couper le son »…
+- [ ] **Position** : annoncée « 1:23 sur 3:40 » ; **volume** : « 40 % ».
+- [ ] **Égaliseur** : un curseur annonce « Cellule 1 : gain, 0.0 dB ».
+- [ ] **Réglages** : les interrupteurs et les listes annoncent leur nom (pas seulement « interrupteur »).
+
+---
+
+## À savoir pendant les tests
+
+- Page d'un appareil, ajout d'un client Snap : l'interrupteur affiché « Auto start » règle le redémarrage auto, et « Auto restart » le démarrage auto. La liste « Canaux » choisit en fait le lecteur audio.
