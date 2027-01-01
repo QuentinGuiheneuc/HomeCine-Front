@@ -839,9 +839,19 @@ async function confirmPlay(lecteurId: number) {
   pendingPlay.value = null
 }
 
-function playContextCurrent(type: PlayType) {
-  if (!currentCtx.value) return
-  requestPlay({ source: currentCtx.value.source, type, id: currentCtx.value.id, title: currentName.value })
+function playContextCurrent(type: PlayType, aleatoire = false) {
+  const c = currentCtx.value
+  if (!c) return
+  requestPlay({
+    source: c.source, type, id: c.id, title: currentName.value,
+    // « Lire en aléatoire » : la liste, puis l'aléatoire allumé sur ce lecteur
+    run: aleatoire
+      ? async (lecteurId) => {
+        await play({ source: c.source, type, id: c.id, lecteurId })
+        lecteursWs.cmd('Lecteur.SetShuffle', { id: lecteurId, value: true })
+      }
+      : undefined
+  })
 }
 
 /** Lecture d'une playlist DB → sélecteur de lecteur basé sur la source de la playlist */
@@ -1113,6 +1123,7 @@ onMounted(loadLecteurs)
                   @import="onImportPlaylist"
                   @play-in-context="onPlaylistRow"
                   @enqueue-all="() => playContextCurrent('playlist')"
+                  @play-shuffle="() => playContextCurrent('playlist', true)"
                   @save-track="onSaveTrack"
                   @load-more="loadMoreDetailTracks"
                   @download-track="onDownloadTrack"
@@ -1128,6 +1139,7 @@ onMounted(loadLecteurs)
                   :current-key="nowPlayingKey"
                   @play-track="playTrackByUri"
                   @enqueue-all="() => playContextCurrent('album')"
+                  @play-shuffle="() => playContextCurrent('album', true)"
                   @select-artist="(id) => currentCtx && openArtistById(currentCtx.source, id)"
                   @load-more="loadMoreDetailTracks"
                   @download-track="onDownloadTrack"

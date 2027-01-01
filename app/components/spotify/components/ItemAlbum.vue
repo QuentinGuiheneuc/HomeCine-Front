@@ -48,6 +48,7 @@ const emit = defineEmits<{
   (e: 'load-more'): void
   (e: 'play-track', uri: string): void
   (e: 'enqueue-all'): void
+  (e: 'play-shuffle'): void
   (e: 'select-artist', id: string): void
   (e: 'download-track', track: any): void
 }>()
@@ -115,7 +116,7 @@ useIntersectionObserver(sentinel, ([entry]) => {
               variant="ghost"
               color="neutral"
               aria-label="Lire en aléatoire"
-              @click="playAlbumFrom(0)"
+              @click="emit('play-shuffle')"
             />
           </div>
         </div>

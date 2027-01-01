@@ -64,6 +64,7 @@ const emit = defineEmits<{
   (e: 'load-more' | 'toggle-save' | 'import'): void
   (e: 'play-in-context', payload: { contextUri?: string; offset: number }): void
   (e: 'enqueue-all'): void
+  (e: 'play-shuffle'): void
   (e: 'save-track', track: any): void
   (e: 'download-track', track: any): void
 }>()
@@ -135,7 +136,7 @@ function onRowPlay(idx: number) {
               variant="ghost"
               color="neutral"
               aria-label="Lire en aléatoire"
-              @click="onHeaderPlay"
+              @click="emit('play-shuffle')"
             />
             <UButton
               v-if="!isLiked"
